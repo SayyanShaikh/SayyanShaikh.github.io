@@ -226,18 +226,16 @@
   .tiger-dark { fill: #1B1206; }
   .muzzle { fill: #F6E3C6; }
   .surface { fill: none; stroke: rgba(190,225,255,.75); stroke-width: 1.4; }
-  .flow { fill: none; stroke: #CFE6FF; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .flow { fill: none; stroke: #D8ECFF; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .flow.thick { stroke-width: 2.4; }
   .silt { fill: rgba(220,236,250,.45); }
   .riverbed { fill: #1B2635; stroke: #3B4B5E; stroke-width: 1.2; }
   .pebble { fill: #4A5A6E; } .pebble.dark { fill: #36445A; }
   .weed { fill: none; stroke: #2F6B45; stroke-width: 2.2; stroke-linecap: round; } .weed.light { stroke: #4F9462; stroke-width: 1.8; }
   .foam { fill: none; stroke: rgba(240,248,255,.85); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .foam.soft { stroke: rgba(240,248,255,.45); stroke-width: 1.6; }
-  .shark-body { fill: #93A4BC; } .shark-belly { fill: #E3EAF2; } .shark-fin { fill: #7F91AA; } .shark-eye { fill: #0B1426; }
-  .shark-dorsal { fill: #93A4BC; stroke: #D3DDE9; stroke-width: .9; stroke-linejoin: round; }
-  .shark-line { fill: none; stroke: #5D6E86; stroke-width: .7; stroke-linecap: round; }
-  .shark-under { opacity: .72; }
-  .wake { fill: none; stroke: rgba(240,248,255,.7); stroke-width: 1.3; stroke-linecap: round; }
+  .fin { fill: #6B7B92; } .fin-shade { fill: #46546A; }
+  .fin-edge { fill: none; stroke: rgba(225,234,244,.75); stroke-width: 1; stroke-linecap: round; }
+  .wake { fill: none; stroke: rgba(240,248,255,.75); stroke-width: 1.3; stroke-linecap: round; } .wake.soft { stroke: rgba(240,248,255,.4); }
   .fish { fill: var(--gold); }
   .fish-fin { fill: #F7CB72; }
   .fish-eye { fill: var(--night); }
@@ -1000,12 +998,12 @@
   /* Fish: one fish fights upstream in a fast river (water flows left to right) */
   function fishScene() {
     const g = el('g', { class: 'scene' });
-    const SURF = 12, BED = 118, VMAX = 170;
+    const SURF = 36, BED = 118, VMAX = 190;
     const water = el('path', { fill: 'url(#river-water)' }, g);
     const rays = [0, 1, 2, 3].map(i => ({ e: el('path', { fill: 'url(#light-ray)' }, g), f: .12 + i * .25, ph: i * 1.9, w: 14 + (i % 2) * 10 }));
     const bed = el('path', { class: 'riverbed' }, g), stones = el('g', {}, g), weeds = el('g', {}, g);
     let weedList = [];
-    const streaks = Array.from({ length: 34 }, (_, i) => ({ e: el('path', { class: 'flow' }, g), i, life: 1.3 + (i * .37) % .9, ph: (i * .618) % 1 * 3 }));
+    const streaks = Array.from({ length: 48 }, (_, i) => ({ e: el('path', { class: i % 3 ? 'flow' : 'flow thick' }, g), i, life: 1.4 + (i * .37) % .9, ph: (i * .618) % 1 * 3 }));
     const silt = Array.from({ length: 46 }, (_, i) => ({ e: el('circle', { class: 'silt', r: .7 + (i % 3) * .35 }, g), d: (i * .381) % 1, off: i * 131, ph: i * 1.1 }));
     const bubbles = [0, 1, 2, 3].map(() => el('circle', { class: 'bubble', r: 2 }, g));
     const f = el('g', {}, g);
@@ -1018,7 +1016,7 @@
     const vel = d => VMAX * (.3 + .7 * Math.sqrt(1 - d));
     const surfY = (x, t) => SURF + 1.6 * Math.sin(x * .05 - t * 2.2) + .9 * Math.sin(x * .13 - t * 3.4 + 1);
     return {
-      g, ground: { y: 52, type: 'ripple' }, noLeaves: true,
+      g, ground: { y: 76, type: 'ripple' }, noLeaves: true,
       layout() {
         let bd = '';
         for (let x = -10; x <= W + 10; x += 20) bd += (x < 0 ? 'M' : 'L') + `${x} ${f1(BED + 2 * Math.sin(x * .03) + 1.5 * Math.sin(x * .11))}`;
@@ -1054,7 +1052,7 @@
         // the fish
         const start = W * .82, span = W * .66, base = start - ((t * 18) % span);
         const surge = Math.sin(t * Math.PI * 2 / 1.6);
-        const x = base + surge * 10, y = 66 + Math.sin(t * 1.3) * 9, fo = clamp((start - base) / 40, 0, 1) * clamp((base - (start - span)) / 40, 0, 1);
+        const x = base + surge * 10, y = 78 + Math.sin(t * 1.3) * 8, fo = clamp((start - base) / 40, 0, 1) * clamp((base - (start - span)) / 40, 0, 1);
         f.style.opacity = String(fo);
         rot(tail, Math.sin(t * (surge < 0 ? 22 : 12)) * 16, 31, 0);
         f.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${f1(Math.cos(t * 1.3) * 6)}) scale(1.5)`);
@@ -1063,17 +1061,17 @@
         streaks.forEach(st => {
           const c = (t + st.ph) / st.life, n = Math.floor(c), u = c - n;
           const d = .04 + hash(st.i, n) * .9, y0 = SURF + 6 + d * (BED - SURF - 12), v = vel(d) * (.85 + hash(st.i, n + 7) * .3);
-          const len = 14 + v * .16, hx = -60 + hash(n, st.i + 3) * (W + 80) + u * st.life * v;
+          const len = 26 + v * .32, hx = -60 + hash(n, st.i + 3) * (W + 80) + u * st.life * v;
           let pd = '';
-          for (let j = 0; j <= 5; j++) {
-            const px = hx - len + j * len / 5, dx = px - fcx, dy = y0 - fcy;
-            let py = y0 + 2 * Math.sin(px * .035 - t * 2.5 + st.i);
+          for (let j = 0; j <= 8; j++) {
+            const px = hx - len + j * len / 8, dx = px - fcx, dy = y0 - fcy;
+            let py = y0 + 2.6 * Math.sin(px * .045 - t * 3 + st.i);
             py += (dy >= 0 ? 1 : -1) * 13 * fo * Math.exp(-dx * dx / 3200 - dy * dy / 500);
             if (dx > 20 && Math.abs(dy) < 16) py += Math.sin(px * .16 - t * 9) * 3.2 * fo * Math.exp(-(dx - 20) / 90);
             pd += (j ? 'L' : 'M') + f1(px) + ' ' + f1(py);
           }
           st.e.setAttribute('d', pd);
-          st.e.style.opacity = (Math.sin(Math.PI * u) * (.3 + .45 * (1 - d))).toFixed(2);
+          st.e.style.opacity = (Math.sin(Math.PI * u) * (.45 + .5 * (1 - d))).toFixed(2);
         });
         silt.forEach(p => {
           const sy = SURF + 4 + p.d * (BED - SURF - 6), sx = ((p.off + t * vel(p.d) * .9) % (W + 20)) - 10;
@@ -1114,17 +1112,15 @@
     const sharkFront = el('g', {}, g);
     const foam = el('path', { class: 'foam' }, g);
     const spray = Array.from({ length: 9 }, () => el('circle', { class: 'spray', r: 1.8 }, g));
-    // shark, drawn facing right; y 0 is the waterline: body under water (seen through it), fin and wake above
+    // shark fin, drawn moving right; y 0 is the waterline
     const shark = el('g', {}, sharkFront);
-    const under = el('g', { class: 'shark-under', transform: 'translate(0 3.5)' }, shark);
-    const sTail = el('path', { class: 'shark-fin', d: 'M-37 0 Q-43 -6 -49 -16 Q-45 -6 -45.5 -1 Q-45 4 -49 10 Q-43 7 -37 4 Z' }, under);
-    el('path', { class: 'shark-body', d: 'M36 6 Q33 0 22 -1 Q4 -3 -12 -1 Q-30 1 -38 0 L-38 4 Q-28 11 -10 13 Q14 15 28 12 Q35 10 36 6 Z' }, under);
-    el('path', { class: 'shark-belly', d: 'M33 9 Q24 13 6 13.6 Q-14 13 -30 8 Q-12 10 8 10 Q24 10 33 9 Z' }, under);
-    el('path', { class: 'shark-fin', d: 'M8 10 Q2 16 -4 20 Q0 14 0 10 Z M-24 4 L-28 -3 L-27 4 Z' }, under);
-    el('circle', { class: 'shark-eye', cx: 27, cy: 3.2, r: 1.1 }, under);
-    el('path', { class: 'shark-line', d: 'M17 2 q-1 3 0 6 M15 2.4 q-1 3 0 6 M13 2.8 q-1 3 0 5.6 M35.5 7.2 q-3 2 -7 1.6' }, under);
-    el('path', { class: 'shark-dorsal', d: 'M8 3 Q4 -6 -4 -11 Q-3 -3 -6 3.4 Z' }, shark);
-    el('path', { class: 'wake', d: 'M12 .5 Q-2 -1.5 -20 -1 M12 .8 Q-2 3 -20 4' }, shark);
+    el('path', { class: 'wake', d: 'M13 1 Q-6 -1 -34 -2.5 M13 1.4 Q-6 4 -34 6.5' }, shark);
+    el('path', { class: 'wake soft', d: 'M-14 .6 Q-26 1 -40 1.6' }, shark);
+    const finG = el('g', {}, shark);
+    el('path', { class: 'fin', d: 'M11 1 C8 -6 2 -15 -5 -20 Q-6.6 -20.6 -6.7 -18.8 C-6 -12 -7 -5 -10 1 Z' }, finG);
+    el('path', { class: 'fin-shade', d: 'M-5 -20 Q-6.6 -20.6 -6.7 -18.8 C-6 -12 -7 -5 -10 1 L-2.5 1 C-2.6 -6 -3 -13 -5 -20 Z' }, finG);
+    el('path', { class: 'fin-edge', d: 'M10 0 C7.4 -6 2 -14 -4.6 -19.2' }, finG);
+    el('path', { class: 'foam', d: 'M14 1.2 Q11 -1.8 8 -.4 M-11 1 Q-13 -.6 -15 .6' }, shark);
     let near = true;
     function swell(t) { return 1 + 1.1 * Math.pow(Math.max(0, Math.sin(t * .45)), 4); }
     function wy(x, t, base, A, k, w, ph) {
@@ -1191,11 +1187,12 @@
         const th = t * 2 * Math.PI / 10, R = Math.min(W * .32, 300), cs = Math.cos(th), sn = Math.sin(th);
         const isNear = sn > 0, vis = clamp(Math.abs(sn) * 2.4, 0, 1);
         if (isNear !== near) { (isNear ? sharkFront : sharkBack).appendChild(shark); near = isNear; }
-        const kx = sx + R * cs, sc = (W < 640 ? .62 : .82) * (near ? 1 : .72);
-        const ky = near ? frontY(kx, t, big) - 2 : wy(kx, t, 76, 8, .028, 1.2, 0);
-        place(shark, kx, ky + (1 - vis) * 16 * sc, ` scale(${f1(near ? -sc : sc)} ${f1(sc)})`);
-        shark.style.opacity = vis.toFixed(2);
-        rot(sTail, Math.sin(t * 7) * 9, -37, 2);
+        const kx = sx + R * cs, sc = (W < 640 ? .85 : 1.1) * (near ? 1 : .65);
+        const ky = near ? frontY(kx, t, big) : wy(kx, t, 76, 8, .028, 1.2, 0);
+        place(shark, kx, ky, ` scale(${f1(near ? -sc : sc)} ${f1(sc)})`);
+        // the fin sinks into the water (shrinks from the waterline) when the shark dives at the turns
+        finG.setAttribute('transform', `scale(1 ${(vis * (.92 + .08 * Math.sin(t * 3))).toFixed(2)})`);
+        shark.style.opacity = Math.min(1, vis * 1.6).toFixed(2);
       },
       still() { this.frame(3.4); }
     };
@@ -1384,7 +1381,7 @@
     el('path', { class: 'leaf-stem', d: LEAF_STEM, stroke: dk }, e);
     return { e, off: i * 151, v: 70 + (i * 23) % 60, y: 46 + (i * 29) % 110, s: .8 + (i % 3) * .2, ph: i * 1.3 };
   });
-  const drops = Array.from({ length: 320 }, (_, i) => ({ x: (i * 97.13 + .37) % 1, y: (i * 53.71 + .11) % 1, v: (i * 41.3) % 1, far: i % 3 === 0, open: i % 4 === 3 }));
+  const drops = Array.from({ length: 320 }, (_, i) => ({ x: hash(i, 1.3), y: hash(i, 2.7), v: hash(i, 4.1), far: hash(i, 5.9) < .33, open: hash(i, 7.3) < .25, k: hash(i, 8.6) }));
   // drizzle: fine slow dots; rain: streaks; heavy: long fast gusting streaks
   const RAINS = { drizzle: { per: 9, len: 4.5, v: 150, vr: 50, slant: .05 }, rain: { per: 8, len: 10, v: 300, vr: 90, slant: .14 }, heavy: { per: 4.5, len: 17, v: 470, vr: 110, slant: .2 } };
 
@@ -1415,7 +1412,7 @@
         if (r.open || !src.length) { x0 = r.x * (W + 120) - 20; y0 = 30; }
         else { const c = src[i % src.length]; x0 = c.x + (r.x - .5) * 50 * c.s; y0 = c.yy + 8 * c.s; }
         const gy = r.far ? gr.y - 6 : gr.y, sp = gy - y0;
-        if (sp < 10) continue;
+        if (sp < 10 || (!r.open && r.k > clamp(sp / 120, .3, 1))) continue;   // short drops under low clouds: fewer of them
         const ph = (r.y * sp + t * v) % sp, y = y0 + ph, x = x0 - ph * slant, l = Math.min(len, gy - y);
         if (l > .4) { const d = `M${f1(x)} ${f1(y)}l${f1(-l * slant)} ${f1(l)}`; if (r.far) dB += d; else dF += d; }
         const age = ph / v;
