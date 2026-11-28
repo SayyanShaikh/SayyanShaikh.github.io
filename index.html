@@ -163,6 +163,7 @@
   .board-legs { stroke: #8B6A3E; stroke-width: 3; }
   .chalk { fill: none; stroke: #E9F1EA; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 
+  .wx-back { fill: rgba(11,20,38,.72); }
   .wx-label { font: 12px "Atkinson Hyperlegible", system-ui, sans-serif; fill: rgba(255,255,255,.8); paint-order: stroke; stroke: #0B1426; stroke-width: 3px; stroke-linejoin: round; }
   .sun { fill: #F7C04A; } .sun-glow { fill: rgba(242,177,61,.2); }
   .sun-ray { stroke: #F7C04A; stroke-width: 2.4; stroke-linecap: round; }
@@ -233,9 +234,12 @@
   .weed { fill: none; stroke: #2F6B45; stroke-width: 2.2; stroke-linecap: round; } .weed.light { stroke: #4F9462; stroke-width: 1.8; }
   .foam { fill: none; stroke: rgba(240,248,255,.85); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .foam.soft { stroke: rgba(240,248,255,.45); stroke-width: 1.6; }
-  .fin { fill: #6B7B92; } .fin-shade { fill: #46546A; }
-  .fin-edge { fill: none; stroke: rgba(225,234,244,.75); stroke-width: 1; stroke-linecap: round; }
-  .wake { fill: none; stroke: rgba(240,248,255,.75); stroke-width: 1.3; stroke-linecap: round; } .wake.soft { stroke: rgba(240,248,255,.4); }
+  .fin { fill: url(#fin-grad); } .fin-wet { fill: rgba(12,22,38,.38); }
+  .fin-edge { fill: none; stroke: rgba(232,240,248,.85); stroke-width: .9; stroke-linecap: round; }
+  .fin-shadow { fill: rgba(6,14,28,.35); }
+  .fin-collar { fill: rgba(245,250,255,.92); } .fin-collar.soft { fill: rgba(245,250,255,.55); }
+  .foam-blob { fill: rgba(245,250,255,.9); }
+  .wake { fill: none; stroke: url(#wake-grad); stroke-width: 1.4; stroke-linecap: round; }
   .fish { fill: var(--gold); }
   .fish-fin { fill: #F7CB72; }
   .fish-eye { fill: var(--night); }
@@ -803,6 +807,12 @@
   grad('river-water', [[0, '#3A7FB8', .5], [.55, '#1C4C7C', .62], [1, '#0B2140', .85]]);
   grad('light-ray', [[0, '#CFE8FF', .16], [1, '#CFE8FF', 0]]);
   grad('sea-front', [[0, '#245C8F', 1], [1, '#0E2440', 1]]);
+  function gradH(id, stops) {   // right to left
+    const g = el('linearGradient', { id, x1: 1, y1: 0, x2: 0, y2: 0 }, defs);
+    stops.forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+  }
+  gradH('fin-grad', [[0, '#A3B2C6', 1], [.45, '#6A7A91', 1], [1, '#36424F', 1]]);
+  gradH('wake-grad', [[0, '#F5FAFF', .85], [1, '#F5FAFF', 0]]);
   const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
   function rot(e, a, cx, cy) { e.setAttribute('transform', `rotate(${a.toFixed(1)} ${cx} ${cy})`); }
   function limb(e, a) { rot(e, a, 0, e.getAttribute('y1')); }
@@ -1114,13 +1124,16 @@
     const spray = Array.from({ length: 9 }, () => el('circle', { class: 'spray', r: 1.8 }, g));
     // shark fin, drawn moving right; y 0 is the waterline
     const shark = el('g', {}, sharkFront);
-    el('path', { class: 'wake', d: 'M13 1 Q-6 -1 -34 -2.5 M13 1.4 Q-6 4 -34 6.5' }, shark);
-    el('path', { class: 'wake soft', d: 'M-14 .6 Q-26 1 -40 1.6' }, shark);
+    el('ellipse', { class: 'fin-shadow', cx: -1, cy: 2.6, rx: 15, ry: 1.8 }, shark);
+    el('path', { class: 'wake', d: 'M12 1 Q-8 -1.8 -42 -4 M12 1.6 Q-8 5 -42 9' }, shark);
+    const trail = [0, 1, 2, 3, 4, 5].map(() => el('circle', { class: 'foam-blob' }, shark));
     const finG = el('g', {}, shark);
-    el('path', { class: 'fin', d: 'M11 1 C8 -6 2 -15 -5 -20 Q-6.6 -20.6 -6.7 -18.8 C-6 -12 -7 -5 -10 1 Z' }, finG);
-    el('path', { class: 'fin-shade', d: 'M-5 -20 Q-6.6 -20.6 -6.7 -18.8 C-6 -12 -7 -5 -10 1 L-2.5 1 C-2.6 -6 -3 -13 -5 -20 Z' }, finG);
-    el('path', { class: 'fin-edge', d: 'M10 0 C7.4 -6 2 -14 -4.6 -19.2' }, finG);
-    el('path', { class: 'foam', d: 'M14 1.2 Q11 -1.8 8 -.4 M-11 1 Q-13 -.6 -15 .6' }, shark);
+    el('path', { class: 'fin', d: 'M12 1 C9.5 -5 4.5 -13.5 -3.5 -21 C-4.6 -22 -6.4 -21.6 -6.6 -20 C-6.2 -13 -7.4 -5.5 -11 1 Z' }, finG);
+    el('path', { class: 'fin-wet', d: 'M12 1 C11.4 -.4 10.8 -1.5 10.2 -2.6 Q0 -1.6 -9.9 -2.6 C-10.3 -1.2 -10.6 0 -11 1 Z' }, finG);
+    el('path', { class: 'fin-edge', d: 'M10.4 -1.8 C8 -6.8 3.8 -13.9 -3.3 -20.4' }, finG);
+    el('path', { class: 'fin-collar', d: 'M7.2 1.5 Q11.5 -4.2 18.4 .9 Q15 -.3 13 1.2 Q10.2 .1 7.2 1.5 Z' }, shark);
+    el('path', { class: 'fin-collar soft', d: 'M-9 1.4 Q-12.5 -1.2 -16.5 1.2 Q-13 .5 -9 1.4 Z' }, shark);
+    const spr = [0, 1, 2, 3].map(() => el('circle', { class: 'foam-blob', r: .8 }, shark));
     let near = true;
     function swell(t) { return 1 + 1.1 * Math.pow(Math.max(0, Math.sin(t * .45)), 4); }
     function wy(x, t, base, A, k, w, ph) {
@@ -1187,12 +1200,23 @@
         const th = t * 2 * Math.PI / 10, R = Math.min(W * .32, 300), cs = Math.cos(th), sn = Math.sin(th);
         const isNear = sn > 0, vis = clamp(Math.abs(sn) * 2.4, 0, 1);
         if (isNear !== near) { (isNear ? sharkFront : sharkBack).appendChild(shark); near = isNear; }
-        const kx = sx + R * cs, sc = (W < 640 ? .85 : 1.1) * (near ? 1 : .65);
+        const kx = sx + R * cs, sc = (W < 640 ? .9 : 1.2) * (near ? 1 : .62);
         const ky = near ? frontY(kx, t, big) : wy(kx, t, 76, 8, .028, 1.2, 0);
         place(shark, kx, ky, ` scale(${f1(near ? -sc : sc)} ${f1(sc)})`);
         // the fin sinks into the water (shrinks from the waterline) when the shark dives at the turns
         finG.setAttribute('transform', `scale(1 ${(vis * (.92 + .08 * Math.sin(t * 3))).toFixed(2)})`);
         shark.style.opacity = Math.min(1, vis * 1.6).toFixed(2);
+        // foam left behind the fin, and spray thrown off its front edge
+        trail.forEach((c, i) => {
+          const q = (t * 1.1 + i / trail.length) % 1;
+          c.setAttribute('cx', f1(-12 - q * 36)); c.setAttribute('cy', f1(.9 + Math.sin(q * 7 + i) * 1.3));
+          c.setAttribute('r', f1(.9 + q * 1.7)); c.style.opacity = ((1 - q) * .75).toFixed(2);
+        });
+        spr.forEach((c, i) => {
+          const q = (t * 1.7 + i / spr.length) % 1;
+          c.setAttribute('cx', f1(15 + q * 8)); c.setAttribute('cy', f1(-1.5 - q * 6.5 + q * q * 9));
+          c.style.opacity = (1 - q).toFixed(2);
+        });
       },
       still() { this.frame(3.4); }
     };
@@ -1303,7 +1327,8 @@
   const R0 = Math.PI / 180;
 
   // sky layer (behind the scene) and effects layer (in front)
-  const skyLayer = el('g', {}, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
+  const skyLayer = el('g', {}, skyG), wxBack = el('rect', { class: 'wx-back', rx: 9, height: 19 }, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
+  let wxKey = '';
   let sun = null, rays = [], moon = null, stars = [], clouds = [];
   const SHAPES = [
     { c: [[-16, 3, 9], [-3, -5, 12], [12, -1, 10], [22, 4, 7]], e: [3, 6, 27, 6.5], top: 17 },                      // puffy
@@ -1314,11 +1339,11 @@
   ];
   // [shape, size, height, layer (1 = near, 0 = far)]
   const SKY = {
-    sunny: ['cloud', [[0, .85, 24, 1], [3, .9, 18, 0]]],
-    partly: ['cloud', [[0, 1, 24, 1], [1, .8, 30, 0], [3, 1.1, 16, 0], [2, .85, 22, 1]]],
+    sunny: ['cloud', [[0, .8, 24, 1], [3, .9, 18, 0], [3, .75, 30, 1]]],
+    partly: ['cloud', [[0, 1, 24, 1], [1, .8, 30, 0], [3, 1, 16, 0], [2, .85, 22, 1], [0, .85, 28, 1]]],
     cloudy: ['cloud-grey', [[2, 1.15, 22, 1], [1, 1.05, 32, 0], [0, 1.25, 24, 1], [2, .95, 18, 0], [1, 1.15, 30, 1], [0, .9, 16, 0]]],
     rain: ['cloud-dark', [[1, 1.3, 34, 1], [2, 1.1, 18, 0], [0, 1.4, 26, 1], [2, 1.25, 20, 0], [1, 1.3, 34, 1], [0, 1.05, 16, 0]]],
-    thunder: ['cloud-storm', [[4, 1.2, 36, 1], [2, 1.1, 16, 0], [4, 1.3, 38, 1], [1, 1.05, 28, 0], [4, 1.25, 36, 1]]]
+    thunder: ['cloud-storm', [[4, 1.2, 36, 1], [2, 1.1, 16, 0], [4, 1.3, 38, 1], [1, 1.05, 28, 0], [4, 1.25, 36, 1], [2, 1, 22, 0]]]
   };
   function cloud(cls, shape, s, far) {
     const sh = SHAPES[shape], g = el('g', { class: cls }, skyLayer);
@@ -1349,12 +1374,14 @@
         for (let i = 0; i < 9; i++) stars.push({ e: el('circle', { class: 'star', r: i % 3 ? .9 : 1.3 }, skyLayer), fx: (i * 0.137 + .05) % 1, y: 6 + (i * 7) % 26, ph: i });
       }
     }
-    const [cls, list] = SKY[k], small = W < 640 ? .72 : 1;
+    const phone = W < 640, small = phone ? .8 : 1.1;
+    let farKept = 0;
+    const [cls, all] = SKY[k], list = phone ? all.filter(c => c[3] || farKept++ < 1) : all;
     const near = list.filter(c => c[3]).length, far = Math.max(1, list.length - near);
     let ni = 0, fi = 0;
     list.map((c, i) => [...c, i]).sort((p, q) => p[3] - q[3]).forEach(([shape, s0, y0, layer, i]) => {
       const sz = s0 * small, c = cloud(cls, shape, sz, !layer);
-      c.layer = layer;
+      c.layer = layer; c.w = sz * 1.18;   // drawn wider than tall
       c.fx = layer ? (ni++ + .5) / near : (fi++ + .15) / far;
       c.y = Math.max(y0, SHAPES[shape].top * sz + 3);
       c.v = (layer ? 10 : 5.5) * (1 + (i % 3) * .2);
@@ -1389,7 +1416,14 @@
     const k = WX.kind, wet = k === 'rain' || k === 'thunder';
     const winter = WX.season === 'winter' && !wet, autumn = WX.season === 'autumn' && !wet;
     const windOn = WX.windy || winter;
-    wxLabel.setAttribute('x', Math.max(16, (W - 1120) / 2 + 48));
+    const lx = Math.max(16, (W - 1120) / 2 + 48);
+    wxLabel.setAttribute('x', lx);
+    if (wxKey !== lx + wxLabel.textContent) {   // backing pill so passing clouds never hide the label
+      wxKey = lx + wxLabel.textContent;
+      const w = wxLabel.textContent ? wxLabel.getComputedTextLength() : 0;
+      wxBack.style.display = w ? '' : 'none';
+      wxBack.setAttribute('x', lx - 8); wxBack.setAttribute('y', 1.5); wxBack.setAttribute('width', f1(w + 16));
+    }
     if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
     if (moon) place(moon, W - (W < 640 ? 42 : 120), 22);
     stars.forEach(s => { s.e.setAttribute('cx', (s.fx * W).toFixed(1)); s.e.setAttribute('cy', s.y); s.e.style.opacity = String(.35 + .65 * Math.abs(Math.sin(t * 1.3 + s.ph))); });
@@ -1397,7 +1431,7 @@
     clouds.forEach(c => {
       c.x = ((c.fx * span - t * c.v * drift) % span + span) % span - margin;
       c.yy = c.y + Math.sin(t * .45 + c.ph) * 1.6;
-      place(c.g, c.x, c.yy, ` scale(${c.s})`);
+      place(c.g, c.x, c.yy, ` scale(${f1(c.w)} ${f1(c.s)})`);
     });
     // rain falls from under the near clouds, plus some from the open sky
     rainFront.style.display = rainBack.style.display = splash.style.display = wet ? '' : 'none';
@@ -1410,7 +1444,7 @@
         const r = drops[i], v = (P.v + r.v * P.vr) * (r.far ? .75 : 1), len = P.len * (r.far ? .7 : 1);
         let x0, y0;
         if (r.open || !src.length) { x0 = r.x * (W + 120) - 20; y0 = 30; }
-        else { const c = src[i % src.length]; x0 = c.x + (r.x - .5) * 50 * c.s; y0 = c.yy + 8 * c.s; }
+        else { const c = src[i % src.length]; x0 = c.x + (r.x - .5) * 50 * c.w; y0 = c.yy + 8 * c.s; }
         const gy = r.far ? gr.y - 6 : gr.y, sp = gy - y0;
         if (sp < 10 || (!r.open && r.k > clamp(sp / 120, .3, 1))) continue;   // short drops under low clouds: fewer of them
         const ph = (r.y * sp + t * v) % sp, y = y0 + ph, x = x0 - ph * slant, l = Math.min(len, gy - y);
