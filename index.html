@@ -143,12 +143,14 @@
   .monitor-top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 20px; }
   .monitor-top .home { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: #fff; text-decoration: none; }
   .monitor-top .where { color: rgba(255,255,255,.7); font-size: .95rem; }
-  .hero { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--gap); align-items: center; padding-top: clamp(28px, 6vw, 64px); padding-bottom: 8px; }
+  .hero { position: relative; padding-top: clamp(28px, 6vw, 64px); padding-bottom: 8px; }
+  .hero-id { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 28px); margin-bottom: 18px; }
+  .hero-id h1 { margin: 0; }
   .hero h1 { font-family: var(--serif); font-weight: 700; font-size: clamp(3rem, 9vw, 6.4rem); line-height: .98; letter-spacing: -0.02em; margin: 0 0 18px; text-shadow: 0 2px 24px rgba(11,20,38,.9); }
   .hero .lead { font-size: clamp(1.1rem, 2vw, 1.35rem); line-height: 1.5; max-width: 34em; margin: 0 0 10px; color: rgba(255,255,255,.92); text-shadow: 0 1px 12px rgba(11,20,38,.95); }
   .hero .role { color: rgba(255,255,255,.72); margin: 0; }
 
-  .portrait { margin: 0; width: clamp(150px, 23vw, 260px); position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 3px solid var(--gold); box-shadow: 0 0 0 8px var(--gold-soft), 0 10px 40px rgba(0,0,0,.45); background: var(--panel); }
+  .portrait { margin: 0; flex: none; width: clamp(84px, 9vw, 120px); position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 3px solid var(--gold); box-shadow: 0 0 0 5px var(--gold-soft), 0 6px 24px rgba(0,0,0,.45); background: var(--panel); }
   .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s ease; }
   .portrait img.on { opacity: 1; }
   .no-js .portrait img:first-child { opacity: 1; }
@@ -412,8 +414,7 @@
     .projects { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 640px) {
-    .hero { grid-template-columns: minmax(0, 1fr); }
-    .portrait { order: -1; width: 130px; }
+    .portrait { width: 92px; border-width: 2.5px; }
     .monitor-top .where { display: none; }
     .gallery { grid-template-columns: 1fr 1fr; gap: 8px; }
     .gallery .big { grid-column: span 2; grid-row: auto; }
@@ -450,24 +451,24 @@
     <span class="where">Joida, Karnataka, India</span>
   </div>
   <div class="wrap hero">
-    <div>
+    <div class="hero-id">
+      <figure class="portrait" id="portrait" aria-label="Photos of Sayyan Shaikh">
+        <img src="/rot/1-headshot.jpg" width="480" height="480" alt="Sayyan Shaikh, studio portrait" class="on">
+        <img data-src="/rot/10-sealink.jpg" width="480" height="480" alt="Sayyan at the Sea Link, Mumbai">
+        <img data-src="/rot/11-lake.jpg" width="480" height="480" alt="Sayyan by the river">
+        <img data-src="/rot/2-office.jpg" width="480" height="480" alt="Sayyan at his office desk">
+        <img data-src="/rot/3-desk.jpg" width="480" height="480" alt="Sayyan at work, hand on chin">
+        <img data-src="/rot/4-elephant.jpg" width="480" height="480" alt="Sayyan with an elephant">
+        <img data-src="/rot/5-trek.jpg" width="480" height="480" alt="Sayyan on a forest trek">
+        <img data-src="/rot/6-captain.jpg" width="480" height="480" alt="Sayyan in the forest">
+        <img data-src="/rot/7-shades.jpg" width="480" height="480" alt="Sayyan in sunglasses on a trail">
+        <img data-src="/rot/8-stairs.jpg" width="480" height="480" alt="Sayyan on forest steps">
+        <img data-src="/rot/9-gazebo.jpg" width="480" height="480" alt="Sayyan at a hilltop shelter">
+      </figure>
       <h1><span class="nick-main">SAYYAN</span> <span class="nick">Rebel Moon</span></h1>
-      <p class="lead">Teaching computer science since 2013. Researching artificial intelligence and machine learning.</p>
-      <p class="role">Lecturer, Computer Science &amp; Engineering, Government Polytechnic, Joida</p>
     </div>
-    <figure class="portrait" id="portrait" aria-label="Photos of Sayyan Shaikh">
-      <img src="/rot/1-headshot.jpg" width="480" height="480" alt="Sayyan Shaikh, studio portrait" class="on">
-      <img data-src="/rot/10-sealink.jpg" width="480" height="480" alt="Sayyan at the Sea Link, Mumbai">
-      <img data-src="/rot/11-lake.jpg" width="480" height="480" alt="Sayyan by the river">
-      <img data-src="/rot/2-office.jpg" width="480" height="480" alt="Sayyan at his office desk">
-      <img data-src="/rot/3-desk.jpg" width="480" height="480" alt="Sayyan at work, hand on chin">
-      <img data-src="/rot/4-elephant.jpg" width="480" height="480" alt="Sayyan with an elephant">
-      <img data-src="/rot/5-trek.jpg" width="480" height="480" alt="Sayyan on a forest trek">
-      <img data-src="/rot/6-captain.jpg" width="480" height="480" alt="Sayyan in the forest">
-      <img data-src="/rot/7-shades.jpg" width="480" height="480" alt="Sayyan in sunglasses on a trail">
-      <img data-src="/rot/8-stairs.jpg" width="480" height="480" alt="Sayyan on forest steps">
-      <img data-src="/rot/9-gazebo.jpg" width="480" height="480" alt="Sayyan at a hilltop shelter">
-    </figure>
+    <p class="lead">Teaching computer science since 2013. Researching artificial intelligence and machine learning.</p>
+    <p class="role">Lecturer, Computer Science &amp; Engineering, Government Polytechnic, Joida</p>
   </div>
   <div class="stage" aria-hidden="true">
     <svg id="stage" focusable="false"></svg>
