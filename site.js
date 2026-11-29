@@ -731,29 +731,55 @@
   const skyLayer = el('g', {}, skyG), wxBack = el('rect', { class: 'wx-back', rx: 9, height: 19 }, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
   let wxKey = '';
   let sun = null, rays = [], moon = null, stars = [], clouds = [];
+  // 2D cartoon clouds: puffs (x, y, r) along the top and a flat bottom at B
   const SHAPES = [
-    { c: [[-16, 3, 9], [-3, -5, 12], [12, -1, 10], [22, 4, 7]], e: [3, 6, 27, 6.5], top: 17 },                      // puffy
-    { c: [[-14, 2, 8], [-4, -8, 11], [8, -12, 13], [19, -3, 9], [27, 4, 6]], e: [6, 6, 30, 6.5], top: 25 },         // tall
-    { c: [[-30, 3, 6], [-18, -1, 8], [-5, -3, 9], [8, -1, 8], [21, 1, 7], [32, 4, 5]], e: [1, 5, 38, 5], top: 12 }, // long, flat
-    { c: [[-8, 2, 6], [2, -2, 8], [11, 2, 5]], e: [1, 5, 15, 4], top: 10 },                                         // small
-    { c: [[-28, 2, 9], [-15, -8, 12], [1, -13, 14], [17, -8, 12], [30, 1, 9]], e: [1, 7, 40, 7], top: 27 }          // storm
+    { c: [[-20, 0, 9], [-7, -7, 12.5], [9, -5, 11], [21, 0, 8]], B: 8 },                                 // classic
+    { c: [[-17, 1, 8], [-6, -7, 11], [8, -11, 13], [21, -3, 9.5], [30, 2, 6.5]], B: 8 },                 // tall
+    { c: [[-31, 2, 6.5], [-20, -2, 8.5], [-7, -4, 10], [7, -3, 9.5], [20, -1, 8.5], [31, 2, 6.5]], B: 7 }, // long, flat
+    { c: [[-10, 1, 6], [0, -3, 8], [10, 1, 6]], B: 6 },                                                    // small
+    { c: [[-31, 0, 10], [-17, -9, 13], [0, -14, 15.5], [17, -9, 13], [31, 0, 10]], B: 9 }               // storm
   ];
+  // one smooth outline: the upper edge of the puffs, joined where neighbours cross, closed by the flat bottom
+  function cloudOutline(c, B) {
+    const ang = (cx, cy, x, y) => Math.atan2(y - cy, x - cx);
+    const [x0, y0, r0] = c[0];
+    let px = x0 - Math.sqrt(Math.max(0, r0 * r0 - (B - y0) ** 2)), py = B, d = `M${f1(px)} ${f1(py)}`;
+    c.forEach(([x, y, r], i) => {
+      let nx, ny;
+      if (i < c.length - 1) {
+        const [x2, y2, r2] = c[i + 1], dx = x2 - x, dy = y2 - y, D = Math.hypot(dx, dy);
+        const a = (r * r - r2 * r2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, r * r - a * a)), mx = x + a * dx / D, my = y + a * dy / D;
+        const p1 = [mx + h * dy / D, my - h * dx / D], p2 = [mx - h * dy / D, my + h * dx / D];
+        [nx, ny] = p1[1] < p2[1] ? p1 : p2;
+      } else { nx = x + Math.sqrt(Math.max(0, r * r - (B - y) ** 2)); ny = B; }
+      let sw = ang(x, y, nx, ny) - ang(x, y, px, py); sw = ((sw % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      d += `A${f1(r)} ${f1(r)} 0 ${sw > Math.PI ? 1 : 0} 1 ${f1(nx)} ${f1(ny)}`; px = nx; py = ny;
+    });
+    return d + 'Z';
+  }
+  SHAPES.forEach((sh, i) => {
+    sh.d = cloudOutline(sh.c, sh.B);
+    sh.top = Math.max(...sh.c.map(([, y, r]) => r - y));
+    el('path', { d: sh.d }, el('clipPath', { id: 'cloud-clip-' + i }, defs));
+  });
   // [shape, size, height, layer (1 = near, 0 = far)]
   const SKY = {
-    sunny: ['cloud', [[0, .8, 24, 1], [3, .9, 18, 0], [3, .75, 30, 1]]],
-    partly: ['cloud', [[0, 1, 24, 1], [1, .8, 30, 0], [3, 1, 16, 0], [2, .85, 22, 1], [0, .85, 28, 1]]],
-    cloudy: ['cloud-grey', [[2, 1.15, 22, 1], [1, 1.05, 32, 0], [0, 1.25, 24, 1], [2, .95, 18, 0], [1, 1.15, 30, 1], [0, .9, 16, 0]]],
-    rain: ['cloud-dark', [[1, 1.3, 34, 1], [2, 1.1, 18, 0], [0, 1.4, 26, 1], [2, 1.25, 20, 0], [1, 1.3, 34, 1], [0, 1.05, 16, 0]]],
-    thunder: ['cloud-storm', [[4, 1.2, 36, 1], [2, 1.1, 16, 0], [4, 1.3, 38, 1], [1, 1.05, 28, 0], [4, 1.25, 36, 1], [2, 1, 22, 0]]]
+    sunny: ['k-white', [[0, .8, 24, 1], [3, .9, 18, 0], [3, .75, 30, 1]]],
+    partly: ['k-white', [[0, 1, 24, 1], [1, .8, 30, 0], [3, 1, 16, 0], [2, .85, 22, 1], [0, .85, 28, 1]]],
+    cloudy: ['k-grey', [[2, 1.15, 22, 1], [1, 1.05, 32, 0], [0, 1.25, 24, 1], [2, .95, 18, 0], [1, 1.15, 30, 1], [0, .9, 16, 0]]],
+    rain: ['k-dark', [[1, 1.3, 34, 1], [2, 1.1, 18, 0], [0, 1.4, 26, 1], [2, 1.25, 20, 0], [1, 1.3, 34, 1], [0, 1.05, 16, 0]]],
+    thunder: ['k-storm', [[4, 1.2, 36, 1], [2, 1.1, 16, 0], [4, 1.3, 38, 1], [1, 1.05, 28, 0], [4, 1.25, 36, 1], [2, 1, 22, 0]]]
   };
-  function cloud(cls, shape, s, far) {
-    const sh = SHAPES[shape], g = el('g', { class: cls }, skyLayer);
-    if (far) g.setAttribute('opacity', '.6');
-    sh.c.forEach(([x, y, r]) => el('circle', { cx: x, cy: y, r }, g));
-    const [ex, ey, rx, ry] = sh.e;
-    el('ellipse', { cx: ex, cy: ey, rx, ry }, g);
-    el('ellipse', { class: 'cl-shade', cx: ex, cy: ey + 1.5, rx: rx * .82, ry: ry * .55 }, g);
-    sh.c.filter(c => c[2] >= 9).forEach(([x, y, r]) => el('circle', { class: 'cl-hi', cx: x - r * .3, cy: y - r * .35, r: r * .45 }, g));
+  // flat 2D shading: darker underside, lit puffs, a curved highlight on each puff, thin outline
+  function cloud(kind, shape, s, far) {
+    const sh = SHAPES[shape], g = el('g', { class: 'cloud ' + kind }, skyLayer), clip = `url(#cloud-clip-${shape})`;
+    if (far) g.setAttribute('opacity', '.62');
+    el('path', { class: 'cl-sh', d: sh.d }, g);
+    const lit = el('g', { 'clip-path': clip }, g);
+    sh.c.forEach(([x, y, r]) => el('circle', { class: 'cl-mn', cx: x, cy: y - 3, r: f1(r * .97) }, lit));
+    sh.c.forEach(([x, y, r]) => el('path', { class: 'cl-rim', 'vector-effect': 'non-scaling-stroke',
+      d: `M${f1(x - r * .62)} ${f1(y - 3 - r * .2)} A${f1(r * .7)} ${f1(r * .7)} 0 0 1 ${f1(x + r * .1)} ${f1(y - 3 - r * .68)}` }, lit));
+    el('path', { class: 'cl-o', d: sh.d, 'vector-effect': 'non-scaling-stroke' }, g);
     return { g, s };
   }
   function buildSky() {
@@ -844,7 +870,7 @@
       for (let i = 0; i < n; i++) {
         const r = drops[i], v = (P.v + r.v * P.vr) * (r.far ? .75 : 1), len = P.len * (r.far ? .7 : 1);
         let x0, y0;
-        if (r.open || !src.length) { x0 = r.x * (W + 120) - 20; y0 = 30; }
+        if (r.open || !src.length) { x0 = r.x * (W + 120) - 20; y0 = OFF + 12; }   // open-sky drops start below the cloud line
         else { const c = src[i % src.length]; x0 = c.x + (r.x - .5) * 50 * c.w; y0 = c.yy + 8 * c.s; }
         const gy = r.far ? gr.y - 6 : gr.y, sp = gy - y0;
         if (sp < 10 || (!r.open && r.k > clamp(sp / 120, .3, 1))) continue;   // short drops under low clouds: fewer of them
