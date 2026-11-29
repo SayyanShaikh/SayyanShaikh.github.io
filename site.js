@@ -1,0 +1,1056 @@
+/* sayyanshaikh.com: tabs, photo viewer, header animations, weather, music */
+(() => {
+  /* ---------- Tabs ---------- */
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const panels = tabs.map(t => document.getElementById(t.getAttribute('aria-controls')));
+  function show(id, focus) {
+    const i = Math.max(0, panels.findIndex(p => p.id === id));
+    tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
+    panels.forEach((p, k) => { p.hidden = k !== i; });
+    if (window.setScene) window.setScene(panels[i].id);
+    if (panels[i].id === 'achievements' && window.playAchievements) window.playAchievements();
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', e => {
+      e.preventDefault();
+      history.replaceState(null, '', '#' + panels[i].id);
+      show(panels[i].id);
+      const top = document.querySelector('.monitor').offsetHeight;
+      window.scrollTo({ top, behavior: 'instant' });
+    });
+    t.addEventListener('keydown', e => {
+      let k = null;
+      if (e.key === 'ArrowRight') k = (i + 1) % tabs.length;
+      if (e.key === 'ArrowLeft') k = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === 'Home') k = 0;
+      if (e.key === 'End') k = tabs.length - 1;
+      if (k !== null) { e.preventDefault(); history.replaceState(null, '', '#' + panels[k].id); show(panels[k].id, true); }
+    });
+  });
+  show(location.hash.slice(1) || 'about');
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  /* ---------- Achievements animation ---------- */
+  const ach = document.getElementById('achievements');
+  ach.querySelectorAll('.timeline li').forEach((li, i) => li.style.setProperty('--i', i));
+  const groups = new Map();
+  ach.querySelectorAll('[data-reveal]').forEach(e => {
+    const k = e.parentElement; const n = groups.get(k) || 0; groups.set(k, n + 1);
+    e.style.setProperty('--d', Math.min(n, 8) * 90 + 'ms');
+  });
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
+  window.playAchievements = () => {
+    ach.classList.remove('play'); void ach.offsetWidth; ach.classList.add('play');
+    ach.querySelectorAll('[data-reveal]').forEach(e => { e.classList.remove('in'); if (io) io.observe(e); else e.classList.add('in'); });
+  };
+  if (!ach.hidden) window.playAchievements();
+
+  /* ---------- Header video: pause for reduced motion ---------- */
+  const hv = document.getElementById('hero-video');
+  if (hv && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { hv.removeAttribute('autoplay'); hv.pause(); }
+
+  /* ---------- Rotating portrait ---------- */
+  const pics = [...document.querySelectorAll('#portrait img')];
+  const fetchPic = i => { const im = pics[i % pics.length]; if (im && !im.getAttribute('src') && im.dataset.src) im.src = im.dataset.src; };
+  let pi = 0;
+  window.addEventListener('load', () => fetchPic(1));
+  setInterval(() => {
+    if (document.hidden) return;
+    const n = (pi + 1) % pics.length, nx = pics[n];
+    fetchPic(n);
+    if (!nx.complete || !nx.naturalWidth) return;
+    pics[pi].classList.remove('on');
+    pi = n;
+    nx.classList.add('on');
+    fetchPic(pi + 1);
+  }, 2500);
+
+  /* ---------- Floating buttons hide while scrolling down on phones ---------- */
+  const fabs = [document.getElementById('wa-fab'), document.getElementById('music')];
+  let lastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY, phone = window.matchMedia('(max-width: 640px)').matches;
+    const away = phone && y > lastY + 4 && y > 200 && document.getElementById('wa-card').hidden;
+    if (away || y < lastY - 4 || !phone) fabs.forEach(f => f.classList.toggle('fab-away', away));
+    lastY = y;
+  }, { passive: true });
+
+  /* ---------- WhatsApp chat ---------- */
+  const fab = document.getElementById('wa-fab'), card = document.getElementById('wa-card');
+  function waOpen(o) { card.hidden = !o; fab.setAttribute('aria-expanded', o); if (o) document.getElementById('wa-msg').focus(); }
+  fab.addEventListener('click', () => waOpen(card.hidden));
+  document.getElementById('wa-close').addEventListener('click', () => { waOpen(false); fab.focus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) { waOpen(false); fab.focus(); } });
+  document.getElementById('wa-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = document.getElementById('wa-msg').value.trim() || 'Hi Sayyan';
+    window.open('https://wa.me/918722614128?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  });
+
+  /* ---------- Photo viewer with zoom ---------- */
+  const dlg = document.getElementById('viewer'), wrap = document.getElementById('zoom-wrap'), vimg = document.getElementById('viewer-img');
+  const vcap = document.getElementById('viewer-cap'), gbtns = [...document.querySelectorAll('.gallery button')];
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  let zs = 1, zx = 0, zy = 0, gi = 0, moved = false, start = null, pinch = null;
+  const pts = new Map();
+  function apply() {
+    const w = vimg.offsetWidth, h = vimg.offsetHeight;
+    zs = lim(zs, 1, 4); zx = lim(zx, w - w * zs, 0); zy = lim(zy, h - h * zs, 0);
+    vimg.style.transform = `translate(${zx}px, ${zy}px) scale(${zs})`;
+    wrap.classList.toggle('zoomed', zs > 1.01);
+  }
+  function zoomAt(cx, cy, s2) {
+    const r = wrap.getBoundingClientRect(), x = cx - r.left - vimg.offsetLeft, y = cy - r.top - vimg.offsetTop;
+    s2 = lim(s2, 1, 4); zx = x - (x - zx) * (s2 / zs); zy = y - (y - zy) * (s2 / zs); zs = s2; apply();
+  }
+  function resetZoom() { zs = 1; zx = 0; zy = 0; apply(); }
+  function openPhoto(i) {
+    gi = (i + gbtns.length) % gbtns.length;
+    const b = gbtns[gi];
+    resetZoom();
+    vimg.src = b.dataset.full; vimg.alt = b.querySelector('img').alt; vcap.textContent = b.dataset.cap;
+    if (!dlg.open) dlg.showModal();
+  }
+  vimg.addEventListener('load', resetZoom);
+  gbtns.forEach((b, i) => b.addEventListener('click', () => openPhoto(i)));
+  document.getElementById('viewer-prev').addEventListener('click', () => openPhoto(gi - 1));
+  document.getElementById('viewer-next').addEventListener('click', () => openPhoto(gi + 1));
+  document.getElementById('viewer-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') openPhoto(gi - 1); if (e.key === 'ArrowRight') openPhoto(gi + 1); });
+  wrap.addEventListener('pointerdown', e => {
+    wrap.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    moved = pts.size > 1 ? true : false;
+    start = { x: e.clientX, y: e.clientY, zx, zy };
+    if (pts.size === 2) { const [p1, p2] = [...pts.values()]; pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), s: zs }; wrap.classList.add('pinching'); }
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) {
+      const [p1, p2] = [...pts.values()];
+      zoomAt((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, pinch.s * Math.hypot(p1.x - p2.x, p1.y - p2.y) / pinch.d);
+      return;
+    }
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (Math.hypot(dx, dy) > 6) moved = true;
+    if (moved && zs > 1.01) { wrap.classList.add('dragging'); zx = start.zx + dx; zy = start.zy + dy; apply(); }
+  });
+  const lift = e => {
+    if (!pts.has(e.pointerId)) return;
+    const dx = e.clientX - start.x;
+    pts.delete(e.pointerId);
+    wrap.classList.remove('dragging');
+    if (pts.size < 2) { pinch = null; wrap.classList.remove('pinching'); }
+    if (pts.size === 1) { const [p] = [...pts.values()]; start = { x: p.x, y: p.y, zx, zy }; return; }
+    if (e.type !== 'pointerup' || pts.size) return;
+    if (!moved) { if (zs > 1.01) resetZoom(); else zoomAt(e.clientX, e.clientY, 2.5); }
+    else if (zs <= 1.01 && Math.abs(dx) > 60) openPhoto(gi + (dx < 0 ? 1 : -1));
+  };
+  wrap.addEventListener('pointerup', lift);
+  wrap.addEventListener('pointercancel', lift);
+  wrap.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, zs * (e.deltaY < 0 ? 1.2 : 1 / 1.2)); }, { passive: false });
+  window.addEventListener('resize', () => { if (dlg.open) resetZoom(); });
+
+  /* ---------- Header scenes: one per tab ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const stage = document.getElementById('stage');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const FLOOR = 126, H = 130;
+  let W = stage.clientWidth || 1200;
+  const mkG = tr => { const g = document.createElementNS(NS, 'g'); if (tr) g.setAttribute('transform', tr); stage.appendChild(g); return g; };
+  const skyG = mkG(), world = mkG('translate(0 40)'), fxG = mkG();
+  let OFF = 40;   // sky height above the scene; grows with the stage
+  let RAIN = false;
+  const MEN = [];
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || world).appendChild(e);
+    return e;
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const defs = document.createElementNS(NS, 'defs'); stage.insertBefore(defs, stage.firstChild);
+  function grad(id, stops) {
+    const g = el('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    stops.forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+  }
+  grad('river-water', [[0, '#3A7FB8', .5], [.55, '#1C4C7C', .62], [1, '#0B2140', .85]]);
+  grad('light-ray', [[0, '#CFE8FF', .16], [1, '#CFE8FF', 0]]);
+  grad('sea-front', [[0, '#245C8F', 1], [1, '#0E2440', 1]]);
+  function gradH(id, stops) {   // right to left
+    const g = el('linearGradient', { id, x1: 1, y1: 0, x2: 0, y2: 0 }, defs);
+    stops.forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+  }
+  gradH('fin-grad', [[0, '#A3B2C6', 1], [.45, '#6A7A91', 1], [1, '#36424F', 1]]);
+  gradH('wake-grad', [[0, '#F5FAFF', .85], [1, '#F5FAFF', 0]]);
+  const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+  function rot(e, a, cx, cy) { e.setAttribute('transform', `rotate(${a.toFixed(1)} ${cx} ${cy})`); }
+  function limb(e, a) { rot(e, a, 0, e.getAttribute('y1')); }
+  function place(g, x, y, extra) { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})${extra || ''}`); }
+
+  function stickman(parent) {
+    const g = el('g', {}, parent), m = { g, hand: { L: null, R: null }, foot: { L: null, R: null }, dir: 1, busyR: false, seed: MEN.length * 1.9 };
+    const hidden = e => { e.style.display = 'none'; return e; };
+    el('line', { class: 'stick', x1: 0, y1: -57, x2: 0, y2: -28 }, g);
+    ['armL', 'armR'].forEach(k => { m[k] = el('line', { class: 'stick', x1: 0, y1: -50, x2: 0, y2: -28 }, g); });
+    ['ikL', 'ikR'].forEach(k => { m[k] = hidden(el('path', { class: 'stick' }, g)); });
+    ['legL', 'legR'].forEach(k => { m[k] = el('line', { class: 'stick', x1: 0, y1: -28, x2: 0, y2: 0 }, g); });
+    ['ikLegL', 'ikLegR'].forEach(k => { m[k] = hidden(el('path', { class: 'stick' }, g)); });
+    el('circle', { class: 'stick-head', cx: 0, cy: -66, r: 9 }, g);
+    m.face = el('g', { class: 'face' }, g);
+    [[-3.2, -68.6], [3.2, -68.6]].forEach(([x, y]) => el('circle', { cx: x, cy: y, r: 1.5 }, m.face));
+    el('path', { class: 'mouth', d: 'M-4 -63.8 Q0 -60 4 -63.8' }, m.face);
+    // umbrella, drawn tip-up: tip at 0 0, shaft runs down +y, hands grip the wooden handle at y 40 (and 47)
+    m.umb = hidden(el('g', { class: 'umb' }, g));
+    el('path', { class: 'umb-shaft', d: 'M0 -9 V38' }, m.umb);
+    el('path', { class: 'umb-hook', d: 'M0 36 V51 Q0 57 -5 57 Q-9.5 57 -9.5 52.5' }, m.umb);
+    el('path', { class: 'umb-top', d: 'M-27 14 C-26 1 -13 -3 0 -3 C13 -3 26 1 27 14 Q20.3 10 13.5 14 Q6.8 10 0 14 Q-6.8 10 -13.5 14 Q-20.3 10 -27 14 Z' }, m.umb);
+    el('path', { class: 'umb-mid', d: 'M0 -3 Q-10 1 -13.5 14 Q-6.8 10 0 14 Q6.8 10 13.5 14 Q10 1 0 -3 Z' }, m.umb);
+    el('path', { class: 'umb-rib', d: 'M0 -3 Q-10 1 -13.5 14 M0 -3 Q10 1 13.5 14 M0 -3 V14' }, m.umb);
+    ['fistL', 'fistR'].forEach(k => { m[k] = hidden(el('circle', { class: 'fist', r: 2.3 }, g)); });
+    MEN.push(m);
+    return m;
+  }
+  // two-part limb: returns the elbow/knee for a hand/foot target, bending toward (px, py)
+  function bend(sx, sy, hx, hy, seg, px, py) {
+    const dx = hx - sx, dy = hy - sy, d = Math.hypot(dx, dy) || 1;
+    const k = d >= seg * 2 ? 0 : Math.sqrt(seg * seg - d * d / 4);
+    let nx = -dy / d, ny = dx / d; if (nx * px + ny * py < 0) { nx = -nx; ny = -ny; }
+    return [sx + dx / 2 + nx * k, sy + dy / 2 + ny * k];
+  }
+  const f1 = v => v.toFixed(1);
+  // hands/feet set this frame (scene or umbrella) are drawn with a bent limb; the rest keep their straight lines
+  function applyHands(m) {
+    ['L', 'R'].forEach(s => {
+      const h = m.hand[s], ik = m['ik' + s], fist = m['fist' + s];
+      m['arm' + s].style.display = h ? 'none' : ''; ik.style.display = fist.style.display = h ? '' : 'none';
+      if (h) {
+        const [ex, ey] = h.ex != null ? [h.ex, h.ey] : bend(0, -50, h.x, h.y, 11, 0, 1);
+        ik.setAttribute('d', `M0 -50 L${f1(ex)} ${f1(ey)} L${f1(h.x)} ${f1(h.y)}`);
+        fist.setAttribute('cx', f1(h.x)); fist.setAttribute('cy', f1(h.y));
+      }
+      const f = m.foot[s], ikl = m['ikLeg' + s];
+      m['leg' + s].style.display = f ? 'none' : ''; ikl.style.display = f ? '' : 'none';
+      if (f) {
+        const [kx, ky] = bend(0, -28, f.x, f.y, 14.5, m.dir, -.6);
+        ikl.setAttribute('d', `M0 -28 L${f1(kx)} ${f1(ky)} L${f1(f.x)} ${f1(f.y)}`);
+      }
+    });
+  }
+  const lerp = (a, b, k) => a + (b - a) * k;
+  function stride(m, t, walking) {
+    const s = Math.sin(t * Math.PI * 2 * 1.7);
+    if (walking) { limb(m.legL, s * 28); limb(m.legR, -s * 28); limb(m.armL, 24 - s * 16); limb(m.armR, -24 + s * 16); }
+    else { limb(m.legL, 12); limb(m.legR, -12); limb(m.armL, 22); limb(m.armR, -22); }
+    m.face.setAttribute('transform', 'translate(1.6 0)');
+    return walking ? -Math.abs(s) * 2 : 0;
+  }
+
+  /* Teacher: walks to the board, draws, walks off */
+  function teacher(chalkD) {
+    const g = el('g', { class: 'scene' });
+    el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
+    const board = el('g', {}, g);
+    el('line', { class: 'board-legs', x1: 8, y1: 40, x2: 2, y2: 86 }, board);
+    el('line', { class: 'board-legs', x1: 62, y1: 40, x2: 68, y2: 86 }, board);
+    el('rect', { class: 'board-frame', x: 0, y: 6, width: 70, height: 42, rx: 2 }, board);
+    const chalk = el('path', { class: 'chalk', d: chalkD, pathLength: 1 }, board);
+    chalk.style.strokeDasharray = '1';
+    const m = stickman(g), speed = 62, teach = 4.2, pause = 1.5;
+    let sx = 0;
+    return {
+      g, ground: { y: FLOOR, type: 'splash' },
+      layout() { const bx = Math.round(W * (W < 640 ? .62 : .72)); place(board, bx, FLOOR - 86); sx = bx - 30; },
+      frame(t) {
+        const a = (sx + 30) / speed, b = a + teach, d = b + (W + 30 - sx) / speed, c = t % (d + pause);
+        if (c < a) { place(m.g, -30 + c * speed, FLOOR + stride(m, t, true)); chalk.style.strokeDashoffset = '1'; }
+        else if (c < b) { m.busyR = true; stride(m, t, false); limb(m.armR, -128 + Math.sin(t * 6) * 10); place(m.g, sx, FLOOR); chalk.style.strokeDashoffset = String(clamp(1 - (c - a) / (teach * .8), 0, 1)); }
+        else if (c < d) { place(m.g, sx + (c - b) * speed, FLOOR + stride(m, t, true)); chalk.style.strokeDashoffset = '0'; }
+        else place(m.g, W + 40, FLOOR);
+      },
+      still() { m.busyR = true; stride(m, 0, false); limb(m.armR, -128); place(m.g, sx, FLOOR); chalk.style.strokeDashoffset = '0'; }
+    };
+  }
+
+  /* Tiger: stalks, pounces, is held off by the spear, backs away */
+  function tigerScene() {
+    const g = el('g', { class: 'scene' });
+    el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
+    const m = stickman(g);
+    const shaft = el('line', { class: 'spear' }, m.g);
+    const tip = el('path', { class: 'spear-tip' }, m.g);
+    const R = Math.PI / 180;
+    function hold(delta) {
+      const ab = 55 + delta, af = -58 + delta;
+      limb(m.armL, ab); limb(m.armR, af);
+      const hand = a => [-22 * Math.sin(a * R), -50 + 22 * Math.cos(a * R)];
+      let [bx, by] = hand(ab); const [fx, fy] = hand(af);
+      if (RAIN) { const p = (-12 + delta * .5) * R; bx = fx - Math.cos(p) * 10; by = fy - Math.sin(p) * 10; }
+      let ux = fx - bx, uy = fy - by; const L = Math.hypot(ux, uy); ux /= L; uy /= L;
+      const ex = fx + ux * 44, ey = fy + uy * 44, px = -uy, py = ux;
+      shaft.setAttribute('x1', (bx - ux * 18).toFixed(1)); shaft.setAttribute('y1', (by - uy * 18).toFixed(1));
+      shaft.setAttribute('x2', ex.toFixed(1)); shaft.setAttribute('y2', ey.toFixed(1));
+      tip.setAttribute('d', `M${(ex + px * 4).toFixed(1)} ${(ey + py * 4).toFixed(1)} L${(ex + ux * 13).toFixed(1)} ${(ey + uy * 13).toFixed(1)} L${(ex - px * 4).toFixed(1)} ${(ey - py * 4).toFixed(1)} Z`);
+    }
+    const tg = el('g', {}, g), tb = el('g', {}, tg);
+    const leg = (x, top, cls) => {
+      const hip = el('g', {}, tb), knee = top + (-4 - top) * .55;
+      el('line', { class: cls, x1: x, y1: top, x2: x, y2: knee }, hip);
+      el('path', { class: 'tiger-stripe thin', d: `M${x - 4} ${top + 8} h8 M${x - 4} ${top + 15} h8` }, hip);
+      const low = el('g', {}, hip);
+      el('line', { class: cls, x1: x, y1: knee, x2: x, y2: -4 }, low);
+      el('ellipse', { class: cls === 'tl-far' ? 'paw-far' : 'paw', cx: x - 3, cy: -2.5, rx: 6, ry: 3 }, low);
+      return { hip, low, x, top, knee };
+    };
+    // far-side legs first (behind the body)
+    const farF = leg(18, -46, 'tl-far'), farB = leg(90, -50, 'tl-far');
+    const up = el('g', {}, tb);
+    const tail = el('g', {}, up);
+    el('path', { class: 'tiger-tail', d: 'M102 -46 Q128 -50 134 -70 Q136 -78 131 -82' }, tail);
+    el('path', { class: 'tiger-tail-rings', d: 'M102 -46 Q128 -50 134 -70 Q136 -78 131 -82' }, tail);
+    el('path', { class: 'tiger', d: 'M-6 -46 C10 -62 40 -58 58 -55 C78 -60 99 -57 106 -44 C110 -32 101 -23 90 -21 C70 -17 40 -17 20 -21 C4 -23 -9 -31 -6 -46 Z' }, up);
+    el('path', { class: 'tiger-belly', d: 'M12 -23 C40 -17 70 -17 92 -22 C72 -27 40 -27 12 -23 Z' }, up);
+    ['M16 -58 q5 9 1 20', 'M27 -59 q6 11 1 24 q-1 -12 -5 -22', 'M39 -58 q5 12 0 26', 'M51 -56 q6 12 1 26 q-1 -12 -5 -24', 'M63 -57 q5 11 0 24', 'M75 -58 q6 12 1 25 q-1 -12 -5 -23', 'M87 -56 q5 10 1 22', 'M98 -52 q4 8 0 17']
+      .forEach(d => el('path', { class: 'tiger-stripe', d }, up));
+    const nearF = leg(8, -44, 'tl'), nearB = leg(80, -48, 'tl');
+    const head = el('g', {}, up);
+    const hs = el('g', { transform: 'translate(-15 -46) scale(1.2) translate(15 46)' }, head);
+    el('path', { class: 'tiger-ear', d: 'M-4 -60 q2 -10 10 -6 q-1 6 -6 9 Z M-22 -63 q-1 -10 8 -8 q0 6 -4 10 Z' }, hs);
+    el('path', { class: 'ear-in', d: 'M0 -61 q2 -5 5 -3 M-19 -63 q0 -5 4 -4' }, hs);
+    el('path', { class: 'tiger', d: 'M2 -56 C-6 -67 -28 -66 -34 -52 C-38 -42 -35 -32 -26 -29 C-17 -26 -6 -29 -1 -38 C1 -44 4 -50 2 -56 Z' }, hs);
+    el('path', { class: 'tiger-cheek', d: 'M-12 -30 C-20 -24 -32 -27 -36 -37 C-30 -33 -22 -33 -12 -30 Z M-4 -37 C-1 -31 -5 -27 -11 -28 C-8 -31 -6 -33 -4 -37 Z' }, hs);
+    el('ellipse', { class: 'muzzle', cx: -30, cy: -40, rx: 7, ry: 5.5 }, hs);
+    el('path', { class: 'tiger-dark', d: 'M-37 -45 l5 -1 l-2 4 Z' }, hs);
+    el('path', { class: 'tiger-line', d: 'M-35 -37 q4 3 9 1' }, hs);
+    const roar = el('g', { class: 'roar' }, hs); roar.style.display = 'none';
+    el('path', { class: 'roar-mouth', d: 'M-37 -37 Q-32 -29 -24.5 -35 Q-31 -33.5 -37 -37 Z' }, roar);
+    el('path', { class: 'roar-fang', d: 'M-35.4 -36.4 l1 2.8 l1 -2.5 Z M-28.6 -35.2 l1 2.5 l.9 -2.6 Z' }, roar);
+    el('ellipse', { class: 'tiger-eye', cx: -22, cy: -50, rx: 3, ry: 2.2 }, hs);
+    el('circle', { class: 'tiger-dark', cx: -23, cy: -50, r: 1.2 }, hs);
+    ['M-13 -64 l-1 6', 'M-17 -63 l1 5', 'M-9 -63 l-2 5', 'M-4 -52 q4 3 4 8', 'M-6 -46 q4 2 5 6', 'M-18 -45 q-3 3 -2 6']
+      .forEach(d => el('path', { class: 'tiger-stripe thin', d }, hs));
+    // diagonal gait: near-front with far-back, far-front with near-back
+    const gait = [[nearF, 0], [farB, 0], [farF, Math.PI], [nearB, Math.PI]];
+    function legsAt(phase, amp) {
+      gait.forEach(([l, off]) => {
+        const p = phase + off, a = Math.sin(p) * amp;
+        const lift = amp ? Math.max(0, Math.cos(p)) * -38 : 0;
+        rot(l.hip, a, l.x, l.top); rot(l.low, lift, l.x, l.knee);
+      });
+    }
+    const T = 11, STRIDE = 70;
+    let mx = 0;
+    return {
+      g, ground: { y: FLOOR, type: 'splash' },
+      layout() { mx = Math.round(W * (W < 640 ? .12 : .26)); },
+      frame(t) {
+        const c = t % T, near = mx + 124, far = mx + (W < 640 ? 205 : 255);
+        // --- tiger ---
+        let x, y = 0, sx = 1, sy = 1, flip = false, walk = false, tailA = Math.sin(t * 2.5) * 5, bob = 0, pose = null, tilt = 0;
+        if (c < 4.5) { x = W + 150 - (W + 150 - far) * (c / 4.5); walk = true; }
+        else if (c < 5.4) {   // crouch, rear wiggle, about to spring
+          const k = clamp((c - 4.5) / .3, 0, 1);
+          x = far; y = 5 * k; tailA = Math.sin(t * 16) * 9; tilt = -4 * k + Math.sin(t * 18) * .8 * k;
+          pose = { f: -12 * k, b: 16 * k, kf: -34 * k, kb: 30 * k };
+        }
+        else if (c < 6.1) {   // the leap: front legs reach forward, hind legs stretch back, body arcs
+          const p = (c - 5.4) / .7, k = Math.sin(Math.min(1, p * 1.6) * Math.PI / 2);
+          x = far - (far - near) * ease(p); y = -Math.sin(p * Math.PI) * 38; sx = 1.06;
+          tilt = (.5 - p) * 18; tailA = -22;
+          pose = { f: 58 * k, b: -62 * k, kf: 8 * k, kb: 22 * k };
+        }
+        else if (c < 6.7) {   // pushed off by the spear: lands and springs back
+          const p = (c - 6.1) / .6;
+          x = near + (far - 40 - near) * ease(p); y = -Math.sin(p * Math.PI) * 8; tilt = 6 * (1 - p);
+          pose = { f: 24 * (1 - p), b: -18 * (1 - p), kf: -10 * Math.sin(p * Math.PI), kb: 12 * Math.sin(p * Math.PI) };
+        }
+        else if (c < 8) { x = far - 40; bob = Math.sin(t * 10) * 1.4; tailA = Math.sin(t * 8) * 8; }
+        else if (c < 10.4) { const p = (c - 8) / 2.4; x = far - 40 + (W + 260 - far) * p; flip = true; walk = true; }
+        else x = W + 300;
+        const phase = x / STRIDE * Math.PI * 2;
+        legsAt(walk ? (flip ? -phase : phase) : 0, walk ? 20 : 0);
+        if (pose) [[nearF, pose.f, pose.kf], [farF, pose.f * .85, pose.kf], [nearB, pose.b, pose.kb], [farB, pose.b * .85, pose.kb]]
+          .forEach(([l, a, k]) => { rot(l.hip, a, l.x, l.top); rot(l.low, k, l.x, l.knee); });
+        roar.style.display = c > 5.1 && c < 6.9 ? '' : 'none';
+        up.setAttribute('transform', `translate(0 ${(-10 - (walk ? Math.abs(Math.sin(phase)) * 1.8 : 0)).toFixed(1)})`);
+        rot(tail, tailA, 102, -46);
+        place(head, 0, bob + (walk ? Math.sin(phase * 2) * .8 : 0));
+        tb.setAttribute('transform', `rotate(${f1(tilt)} 50 -30) scale(${sx} ${sy})`);
+        if (flip) place(tg, x + 96, FLOOR + y, ' scale(-1 1)'); else place(tg, x, FLOOR + y);
+        // --- stickman: both hands on the spear ---
+        let lunge = 0, delta = Math.sin(t * 2.3) * 9;
+        if (c < 4.5) lunge = .35 * Math.pow(Math.max(0, Math.sin(c * Math.PI * 2 / 1.1)), 3);
+        else if (c < 5.5) delta = -4 + Math.sin(t * 9) * 2;
+        else if (c < 6.8) { lunge = Math.sin(clamp((c - 5.75) / 1, 0, 1) * Math.PI); delta = 2; }
+        else if (c < 8) lunge = .6 * Math.pow(Math.max(0, Math.sin(c * Math.PI * 2 / .8)), 3);
+        m.busyR = true; hold(delta);
+        limb(m.legL, 16 + lunge * 12); limb(m.legR, -18 - lunge * 14);
+        m.face.setAttribute('transform', 'translate(1.6 0)');
+        place(m.g, mx + lunge * 12, FLOOR, ` rotate(${(lunge * 8).toFixed(1)})`);
+      },
+      still() { this.frame(7.2); }
+    };
+  }
+
+  const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+  /* Fish: one fish fights upstream in a fast river (water flows left to right) */
+  function fishScene() {
+    const g = el('g', { class: 'scene' });
+    const SURF = 36, BED = 118, VMAX = 190;
+    const water = el('path', { fill: 'url(#river-water)' }, g);
+    const rays = [0, 1, 2, 3].map(i => ({ e: el('path', { fill: 'url(#light-ray)' }, g), f: .12 + i * .25, ph: i * 1.9, w: 14 + (i % 2) * 10 }));
+    const bed = el('path', { class: 'riverbed' }, g), stones = el('g', {}, g), weeds = el('g', {}, g);
+    let weedList = [];
+    const streaks = Array.from({ length: 48 }, (_, i) => ({ e: el('path', { class: i % 3 ? 'flow' : 'flow thick' }, g), i, life: 1.4 + (i * .37) % .9, ph: (i * .618) % 1 * 3 }));
+    const silt = Array.from({ length: 46 }, (_, i) => ({ e: el('circle', { class: 'silt', r: .7 + (i % 3) * .35 }, g), d: (i * .381) % 1, off: i * 131, ph: i * 1.1 }));
+    const bubbles = [0, 1, 2, 3].map(() => el('circle', { class: 'bubble', r: 2 }, g));
+    const f = el('g', {}, g);
+    const tail = el('path', { class: 'fish', d: 'M30 0 L44 -9 L41 0 L44 9 Z' }, f);
+    el('path', { class: 'fish-fin', d: 'M12 -6 Q18 -15 24 -6 Z M14 6 Q19 12 22 6 Z' }, f);
+    el('path', { class: 'fish', d: 'M0 0 Q12 -12 32 0 Q12 12 0 0 Z' }, f);
+    el('circle', { class: 'fish-eye', cx: 7, cy: -2, r: 1.8 }, f);
+    const surface = el('path', { class: 'surface' }, g);
+    // faster near the surface, slower near the bed
+    const vel = d => VMAX * (.3 + .7 * Math.sqrt(1 - d));
+    const surfY = (x, t) => SURF + 1.6 * Math.sin(x * .05 - t * 2.2) + .9 * Math.sin(x * .13 - t * 3.4 + 1);
+    return {
+      g, ground: { y: 36, type: 'ripple' }, noLeaves: true,
+      layout() {
+        let bd = '';
+        for (let x = -10; x <= W + 10; x += 20) bd += (x < 0 ? 'M' : 'L') + `${x} ${f1(BED + 2 * Math.sin(x * .03) + 1.5 * Math.sin(x * .11))}`;
+        bed.setAttribute('d', bd + ` L${W + 10} 131 L-10 131 Z`);
+        while (stones.firstChild) stones.removeChild(stones.firstChild);
+        const n = Math.round(W / 26);
+        for (let i = 0; i < n; i++) {
+          const x = (i + hash(i, 1) * .8) * W / n, rx = 2.5 + hash(i, 2) * 5;
+          el('ellipse', { class: i % 3 ? 'pebble' : 'pebble dark', cx: f1(x), cy: f1(BED + 4 + hash(i, 3) * 5), rx: f1(rx), ry: f1(rx * (.5 + hash(i, 4) * .2)) }, stones);
+        }
+        while (weeds.firstChild) weeds.removeChild(weeds.firstChild);
+        weedList = [];
+        const m = Math.max(3, Math.round(W / 150));
+        for (let i = 0; i < m; i++) {
+          const x0 = (i + .3 + hash(i, 5) * .4) * W / m;
+          for (let k = 0; k < 4; k++) weedList.push({ e: el('path', { class: k % 2 ? 'weed light' : 'weed' }, weeds), x: x0 + (k - 1.5) * 3.5, h: 18 + hash(i, k + 6) * 26, ph: hash(i, k + 9) * 6 });
+        }
+      },
+      frame(t) {
+        let sd = '';
+        for (let x = -10; x <= W + 10; x += 10) sd += (x < 0 ? 'M' : 'L') + `${x} ${f1(surfY(x, t))}`;
+        surface.setAttribute('d', sd);
+        water.setAttribute('d', sd + ` L${W + 10} 131 L-10 131 Z`);
+        rays.forEach(r => {
+          const x = r.f * W + Math.sin(t * .35 + r.ph) * 12, sk = 26 + Math.sin(t * .5 + r.ph) * 8;
+          r.e.setAttribute('d', `M${f1(x)} ${SURF} L${f1(x + r.w)} ${SURF} L${f1(x + r.w + sk + 20)} ${BED} L${f1(x + sk)} ${BED} Z`);
+          r.e.style.opacity = (.6 + .4 * Math.sin(t * .9 + r.ph)).toFixed(2);
+        });
+        weedList.forEach(w => {
+          const dx = w.h * (.42 + .16 * Math.sin(t * 2.6 + w.ph + w.x * .01)), y0 = BED + 3;
+          w.e.setAttribute('d', `M${f1(w.x)} ${y0} C${f1(w.x)} ${f1(y0 - w.h * .45)} ${f1(w.x + dx * .3)} ${f1(y0 - w.h * .8)} ${f1(w.x + dx)} ${f1(y0 - w.h * .92)}`);
+        });
+        // the fish
+        const start = W * .82, span = W * .66, base = start - ((t * 18) % span);
+        const surge = Math.sin(t * Math.PI * 2 / 1.6);
+        const x = base + surge * 10, y = 78 + Math.sin(t * 1.3) * 8, fo = clamp((start - base) / 40, 0, 1) * clamp((base - (start - span)) / 40, 0, 1);
+        f.style.opacity = String(fo);
+        rot(tail, Math.sin(t * (surge < 0 ? 22 : 12)) * 16, 31, 0);
+        f.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${f1(Math.cos(t * 1.3) * 6)}) scale(1.5)`);
+        const fcx = x + 30, fcy = y;
+        // flow lines: short-lived tracers carried by the current, bending around the fish, with a wake behind it
+        streaks.forEach(st => {
+          const c = (t + st.ph) / st.life, n = Math.floor(c), u = c - n;
+          const d = .04 + hash(st.i, n) * .9, y0 = SURF + 6 + d * (BED - SURF - 12), v = vel(d) * (.85 + hash(st.i, n + 7) * .3);
+          const len = 26 + v * .32, hx = -60 + hash(n, st.i + 3) * (W + 80) + u * st.life * v;
+          let pd = '';
+          for (let j = 0; j <= 8; j++) {
+            const px = hx - len + j * len / 8, dx = px - fcx, dy = y0 - fcy;
+            let py = y0 + 2.6 * Math.sin(px * .045 - t * 3 + st.i);
+            py += (dy >= 0 ? 1 : -1) * 13 * fo * Math.exp(-dx * dx / 3200 - dy * dy / 500);
+            if (dx > 20 && Math.abs(dy) < 16) py += Math.sin(px * .16 - t * 9) * 3.2 * fo * Math.exp(-(dx - 20) / 90);
+            pd += (j ? 'L' : 'M') + f1(px) + ' ' + f1(py);
+          }
+          st.e.setAttribute('d', pd);
+          st.e.style.opacity = (Math.sin(Math.PI * u) * (.45 + .5 * (1 - d))).toFixed(2);
+        });
+        silt.forEach(p => {
+          const sy = SURF + 4 + p.d * (BED - SURF - 6), sx = ((p.off + t * vel(p.d) * .9) % (W + 20)) - 10;
+          p.e.setAttribute('cx', f1(sx)); p.e.setAttribute('cy', f1(sy + Math.sin(t * 1.7 + p.ph) * 3));
+        });
+        bubbles.forEach((bb, i) => {
+          const q = (t * .7 + i / 4) % 1;
+          bb.setAttribute('cx', f1(x + 62 + q * 90));
+          bb.setAttribute('cy', f1(y - 4 - q * 22 + Math.sin(q * 9 + i) * 2));
+          bb.setAttribute('r', f1(1 + q * 2));
+          bb.style.opacity = String((1 - q) * fo);
+        });
+      },
+      still() { this.frame(3); }
+    };
+  }
+
+  /* Ship: a ship fights high seas, the stickman at the wheel, a shark circling */
+  function shipScene() {
+    const g = el('g', { class: 'scene' });
+    const back = el('path', { class: 'wave-back' }, g);
+    const sharkBack = el('g', {}, g);
+    const mid = el('path', { class: 'wave-mid' }, g), midFoam = el('path', { class: 'foam soft' }, g);
+    const ship = el('g', {}, g);
+    el('line', { class: 'mast', x1: 2, y1: -4, x2: 2, y2: -58 }, ship);
+    const sail = el('path', { class: 'sail' }, ship);
+    el('path', { class: 'jib', d: 'M0 -52 L-24 -14 L0 -14 Z' }, ship);
+    const flag = el('path', { class: 'flag' }, ship);
+    el('line', { class: 'wheel-post', x1: 24, y1: -6, x2: 24, y2: -22 }, ship);
+    const wheel = el('g', {}, ship);
+    el('circle', { class: 'wheel', cx: 0, cy: 0, r: 5.5 }, wheel);
+    el('path', { class: 'wheel', d: 'M-8 0 H8 M0 -8 V8 M-5.7 -5.7 L5.7 5.7 M-5.7 5.7 L5.7 -5.7' }, wheel);
+    const crew = el('g', {}, ship);
+    const m = stickman(crew); m.dir = -1;
+    el('path', { class: 'hull', d: 'M-38 -6 L38 -6 L28 10 L-30 10 Z' }, ship);
+    el('path', { class: 'hull-trim', d: 'M-35 -1 H35' }, ship);
+    const front = el('path', { class: 'wave-front' }, g);
+    const sharkFront = el('g', {}, g);
+    const foam = el('path', { class: 'foam' }, g);
+    const spray = Array.from({ length: 9 }, () => el('circle', { class: 'spray', r: 1.8 }, g));
+    // shark fin, drawn moving right; y 0 is the waterline
+    const shark = el('g', {}, sharkFront);
+    el('ellipse', { class: 'fin-shadow', cx: -1, cy: 2.6, rx: 15, ry: 1.8 }, shark);
+    const ripples = [0, 1, 2, 3, 4, 5].map(() => el('path', { class: 'ripple' }, shark));
+    const trail = [0, 1, 2, 3, 4, 5].map(() => el('circle', { class: 'foam-blob' }, shark));
+    const finG = el('g', {}, shark);
+    el('path', { class: 'fin', d: 'M12 1 C9.5 -5 4.5 -13.5 -3.5 -21 C-4.6 -22 -6.4 -21.6 -6.6 -20 C-6.2 -13 -7.4 -5.5 -11 1 Z' }, finG);
+    el('path', { class: 'fin-wet', d: 'M12 1 C11.4 -.4 10.8 -1.5 10.2 -2.6 Q0 -1.6 -9.9 -2.6 C-10.3 -1.2 -10.6 0 -11 1 Z' }, finG);
+    el('path', { class: 'fin-edge', d: 'M10.4 -1.8 C8 -6.8 3.8 -13.9 -3.3 -20.4' }, finG);
+    el('path', { class: 'fin-collar', d: 'M7.2 1.5 Q11.5 -4.2 18.4 .9 Q15 -.3 13 1.2 Q10.2 .1 7.2 1.5 Z' }, shark);
+    el('path', { class: 'fin-collar soft', d: 'M-9 1.4 Q-12.5 -1.2 -16.5 1.2 Q-13 .5 -9 1.4 Z' }, shark);
+    const spr = [0, 1, 2, 3].map(() => el('circle', { class: 'foam-blob', r: .8 }, shark));
+    let near = true;
+    function swell(t) { return 1 + 1.1 * Math.pow(Math.max(0, Math.sin(t * .45)), 4); }
+    function wy(x, t, base, A, k, w, ph) {
+      return base + A * swell(t) * Math.sin(k * x - w * t + ph) + A * .45 * Math.sin(k * 2.3 * x - w * 1.6 * t + ph * 2);
+    }
+    function wave(t, base, A, k, w, ph) {
+      let d = `M0 ${H}`;
+      for (let x = 0; x <= W + 12; x += 12) d += ` L${x} ${f1(wy(x, t, base, A, k, w, ph))}`;
+      return d + ` L${W + 12} ${H} Z`;
+    }
+    // front sea: trochoidal (Gerstner) waves, sharp crests and wide troughs
+    const FW = [{ A: 10, k: .026, w: 2.1, ph: 2.6 }, { A: 4.5, k: .061, w: 3.2, ph: .7 }];
+    function gerst(x0, t, big) {
+      let x = x0, y = 112, crest = 0;
+      FW.forEach((c, i) => {
+        const A = c.A * (i ? 1 : big), th = c.k * x0 - c.w * t + c.ph, D = Math.min(.5 / c.k, A * 1.5);
+        x -= D * Math.sin(th); y -= A * Math.cos(th); if (!i) crest = Math.cos(th);
+      });
+      return [x, y, crest];
+    }
+    function frontY(x, t, big) { let x0 = x; for (let i = 0; i < 3; i++) x0 += x - gerst(x0, t, big)[0]; return gerst(x0, t, big)[1]; }
+    return {
+      g, ground: { y: 78, type: 'ripple' }, noLeaves: true, layout() {},
+      frame(t) {
+        const big = swell(t);
+        back.setAttribute('d', wave(t, 76, 8, .028, 1.2, 0));
+        mid.setAttribute('d', wave(t, 90, 11, .02, 1.6, 1.3));
+        // whitecaps on the mid swell
+        let md = '', on = false;
+        for (let x = 0; x <= W + 12; x += 7) {
+          const c = Math.sin(.02 * x - 1.6 * t + 1.3) < -.8;
+          if (c) { md += `${on ? 'L' : 'M'}${x} ${f1(wy(x, t, 90, 11, .02, 1.6, 1.3) + 1.5)}`; on = true; } else on = false;
+        }
+        midFoam.setAttribute('d', md);
+        let fd = `M-40 ${H}`, cd = ''; on = false;
+        for (let x0 = -40; x0 <= W + 40; x0 += 7) {
+          const [x, y, c] = gerst(x0, t, big);
+          fd += ` L${f1(x)} ${f1(y)}`;
+          if (c > .72) { cd += `${on ? 'L' : 'M'}${f1(x)} ${f1(y + 1.6)}`; on = true; } else on = false;
+        }
+        front.setAttribute('d', fd + ` L${W + 40} ${H} Z`);
+        foam.setAttribute('d', cd);
+        const sx = W * (W < 640 ? .5 : .45) + Math.sin(t * .35) * W * .05;
+        const y = wy(sx, t, 90, 11, .02, 1.6, 1.3), y2 = wy(sx + 10, t, 90, 11, .02, 1.6, 1.3);
+        const ang = clamp(Math.atan2(y2 - y, 10) * 180 / Math.PI * 1.5, -30, 30);
+        place(ship, sx, y - 2, ` rotate(${f1(ang)})`);
+        sail.setAttribute('d', `M4 -54 Q${f1(24 + Math.sin(t * 3) * 4)} -36 4 -16 Z`);
+        flag.setAttribute('d', `M2 -58 L${f1(15 + Math.sin(t * 11) * 2.5)} ${f1(-61 + Math.sin(t * 11 + 1) * 1.5)} L2 -64 Z`);
+        const steer = Math.sin(t * 1.9) * 40 - ang * 1.5;
+        place(wheel, 24, -24, ` rotate(${f1(steer)})`);
+        const strain = Math.sin(t * 3.8);
+        limb(m.legL, 18 + strain * 4); limb(m.legR, -14 + strain * 4);
+        m.busyR = true; limb(m.armL, 27 + strain * 6); limb(m.armR, 25 - strain * 6);
+        m.face.setAttribute('transform', 'translate(-1.6 0)');
+        place(crew, 31, -6, ` rotate(${f1(-ang * .55 + strain * 3)}) scale(.6)`);
+        const p = (t % 2.2) / 2.2;
+        spray.forEach((s2, i) => {
+          const q = clamp(p * 1.5 - i * .045, 0, 1), a = -1.9 - i * .14, r = 22 + big * 14;
+          s2.setAttribute('cx', f1(sx - 36 + Math.cos(a) * q * r));
+          s2.setAttribute('cy', f1(y + Math.sin(a) * q * r + q * q * 26));
+          s2.style.opacity = q > 0 && q < 1 ? String(1 - q) : '0';
+        });
+        // shark circles the ship: near side in front (bigger, lower), far side behind it; dives at the turns
+        const th = t * 2 * Math.PI / 10, R = Math.min(W * .32, 300), cs = Math.cos(th), sn = Math.sin(th);
+        const isNear = sn > 0, vis = clamp(Math.abs(sn) * 2.4, 0, 1);
+        if (isNear !== near) { (isNear ? sharkFront : sharkBack).appendChild(shark); near = isNear; }
+        const kx = sx + R * cs, sc = (W < 640 ? .9 : 1.2) * (near ? 1 : .62);
+        const ky = near ? frontY(kx, t, big) : wy(kx, t, 76, 8, .028, 1.2, 0);
+        place(shark, kx, ky, ` scale(${f1(near ? -sc : sc)} ${f1(sc)})`);
+        // the fin sinks into the water (shrinks from the waterline) when the shark dives at the turns
+        finG.setAttribute('transform', `scale(1 ${(vis * (.92 + .08 * Math.sin(t * 3))).toFixed(2)})`);
+        shark.style.opacity = Math.min(1, vis * 1.6).toFixed(2);
+        // foam left behind the fin, and spray thrown off its front edge
+        trail.forEach((c, i) => {
+          const q = (t * 1.1 + i / trail.length) % 1;
+          c.setAttribute('cx', f1(-12 - q * 36)); c.setAttribute('cy', f1(.9 + Math.sin(q * 7 + i) * 1.3));
+          c.setAttribute('r', f1(.9 + q * 1.7)); c.style.opacity = ((1 - q) * .75).toFixed(2);
+        });
+        ripples.forEach((r, i) => {   // small ripples fanning out behind the fin
+          const q = (t * .9 + i / ripples.length) % 1, side = i % 2 ? 1 : -1, x = -9 - q * 38, y = .9 + side * (.4 + q * 4.5), w = 2.2 + q * 4.5;
+          r.setAttribute('d', `M${f1(x - w)} ${f1(y)} Q${f1(x)} ${f1(y - 1.6 - q)} ${f1(x + w)} ${f1(y)}`);
+          r.style.opacity = ((1 - q) * .8).toFixed(2);
+        });
+        spr.forEach((c, i) => {
+          const q = (t * 1.7 + i / spr.length) % 1;
+          c.setAttribute('cx', f1(15 + q * 8)); c.setAttribute('cy', f1(-1.5 - q * 6.5 + q * q * 9));
+          c.style.opacity = (1 - q).toFixed(2);
+        });
+      },
+      still() { this.frame(3.4); }
+    };
+  }
+
+  /* Bicycle: rides past and waves goodbye */
+  function bikeScene() {
+    const g = el('g', { class: 'scene' });
+    el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
+    const bike = el('g', {}, g), RW = 15, HIP = [-9, -39], LEAN = 14, R = Math.PI / 180;
+    const SPOKES = 'M-13.5 0 H13.5 M0 -13.5 V13.5 M-9.5 -9.5 L9.5 9.5 M-9.5 9.5 L9.5 -9.5';
+    const wheel = (x, y) => {
+      const w = el('g', { transform: `translate(${x} ${y})` }, bike);
+      el('circle', { class: 'bk-tyre', r: RW }, w);
+      const sp = el('path', { class: 'bk-spoke', d: SPOKES }, w);
+      el('circle', { class: 'bk-hub', r: 1.8 }, w);
+      return sp;
+    };
+    const spokes = [wheel(-24, -15), wheel(25, -15)];
+    el('path', { class: 'bk-frame', d: 'M-24 -15 L-3 -17 L18 -35 M-3 -17 L-8 -36 M-24 -15 L-7 -33 L19 -36 M25 -15 L18.5 -38 L17.5 -45' }, bike);
+    el('path', { class: 'bk-bar', d: 'M17.5 -45 Q15 -47.5 10.5 -46.5' }, bike);
+    el('line', { class: 'bk-saddle', x1: -14, y1: -38, x2: -4, y2: -38.5 }, bike);
+    el('circle', { class: 'bk-ring', cx: -3, cy: -17, r: 4.2 }, bike);
+    const crank = el('path', { class: 'bk-crank' }, bike);
+    const rider = el('g', {}, bike), m = stickman(rider);
+    m.tilt = LEAN; m.ikLegL.classList.add('far-limb');
+    // a point on the bike -> the rider's own coordinates (hip at 0 -28, leaning forward)
+    const cs = Math.cos(LEAN * R), sn = Math.sin(LEAN * R);
+    const local = (x, y) => { const dx = x - HIP[0], dy = y - HIP[1]; return { x: dx * cs + dy * sn, y: -dx * sn + dy * cs - 28 }; };
+    const GRIP = local(11, -46.5), GE = bend(0, -50, GRIP.x, GRIP.y, 11, 0, 1);
+    const speed = () => W < 640 ? 70 : 92;
+    return {
+      g, ground: { y: FLOOR, type: 'splash' }, layout() {},
+      frame(t) {
+        const v = speed(), c = t % ((W + 170) / v + 1.2), x = -80 + c * v;
+        place(bike, x, FLOOR);
+        spokes.forEach(s => s.setAttribute('transform', `rotate(${f1((x / RW / R) % 360)})`));
+        const a = x / RW * .62, bob = Math.sin(a * 2) * .5;
+        const P = [0, Math.PI].map(o => [-3 + Math.cos(a + o) * 6.5, -17 + Math.sin(a + o) * 6.5]);
+        crank.setAttribute('d', P.map(([px, py]) => `M-3 -17 L${f1(px)} ${f1(py)} M${f1(px - 3)} ${f1(py)} h6`).join(''));
+        place(rider, HIP[0], HIP[1] + bob, ` rotate(${LEAN}) translate(0 28)`);
+        m.foot.L = local(P[0][0], P[0][1] - 1 - bob); m.foot.R = local(P[1][0], P[1][1] - 1 - bob);
+        // left hand on the bar; right hand leaves the bar to wave bye as he passes
+        m.busyR = true;
+        m.hand.L = { x: GRIP.x, y: GRIP.y };
+        const z0 = W * (RAIN ? .38 : .2), z1 = W * (RAIN ? .66 : .84);
+        const w = clamp((x - z0) / 40, 0, 1) * clamp((z1 - x) / 40, 0, 1);
+        const aw = (14 + Math.sin(t * 10) * 26) * R, hx = 13 + Math.sin(aw) * 11, hy = -60 - Math.cos(aw) * 11;
+        m.hand.R = { x: lerp(GRIP.x, hx, w), y: lerp(GRIP.y, hy, w), ex: lerp(GE[0], 13, w), ey: lerp(GE[1], -60, w) };
+        m.face.setAttribute('transform', `translate(${f1(1.6 - w * 1.2)} 0)`);
+      },
+      still() { this.frame((W * .5 + 80) / speed()); }
+    };
+  }
+
+  const scenes = {
+    about: teacher('M8 30 L14 30 L17 22 L21 38 L25 16 L29 34 L33 26 L37 30 L44 30 L48 24 L52 34 L56 28 L62 30'),
+    photos: tigerScene(),
+    achievements: fishScene(),
+    contact: shipScene(),
+    ask: bikeScene()
+  };
+  let cur = null, t0 = 0;
+  function layoutAll() {
+    W = stage.clientWidth || W;
+    OFF = Math.max(40, (stage.clientHeight || 170) - 130); world.setAttribute('transform', `translate(0 ${OFF})`);
+    Object.values(scenes).forEach(s => s.layout());
+  }
+  function render(now) {
+    MEN.forEach(m => { m.hand.L = m.hand.R = m.foot.L = m.foot.R = null; m.busyR = false; });
+    if (cur) { if (still) cur.still(); else cur.frame((now - t0) / 1000); }
+    if (window.__wx) window.__wx(still ? 2 : now / 1000);
+    MEN.forEach(applyHands);
+  }
+  window.setScene = id => {
+    const s = scenes[id] || scenes.about;
+    Object.values(scenes).forEach(x => { x.g.style.display = x === s ? '' : 'none'; });
+    cur = s; t0 = performance.now();
+    render(t0);
+  };
+  layoutAll();
+  window.addEventListener('resize', () => { layoutAll(); if (still) render(0); });
+  const sel = document.querySelector('[role="tab"][aria-selected="true"]');
+  window.setScene(sel ? sel.getAttribute('aria-controls') : 'about');
+  if (!still) {
+    const loop = now => { render(now); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- Live weather for Haliyal (Open-Meteo), drawn above the scene ---------- */
+  const qs = new URLSearchParams(location.search);
+  function istNow() {
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'numeric', hour: 'numeric', hour12: false }).formatToParts(new Date());
+    const g = k => +((p.find(x => x.type === k) || {}).value || 0);
+    return { d: g('day'), m: g('month'), h: g('hour') };
+  }
+  function seasonNow() {
+    const o = qs.get('season'); if (['winter', 'autumn', 'monsoon', 'summer'].includes(o)) return o;
+    const { m } = istNow();
+    return (m === 12 || m <= 2) ? 'winter' : (m === 10 || m === 11) ? 'autumn' : (m >= 6 && m <= 9) ? 'monsoon' : 'summer';
+  }
+  const WX = { kind: 'sunny', rain: 'rain', day: true, windy: false, text: '', season: seasonNow() };
+  const DESC = { 0: 'clear sky', 1: 'mainly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 56: 'freezing drizzle', 57: 'freezing drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 66: 'freezing rain', 67: 'freezing rain', 71: 'light snow', 73: 'snow', 75: 'heavy snow', 77: 'snow grains', 80: 'rain showers', 81: 'rain showers', 82: 'heavy showers', 85: 'snow showers', 86: 'snow showers', 95: 'thunderstorm', 96: 'thunderstorm with hail', 99: 'thunderstorm with hail' };
+  function kindOf(c) {
+    if (c >= 95) return 'thunder';
+    if ((c >= 51 && c <= 67) || (c >= 71 && c <= 77) || (c >= 80 && c <= 86)) return 'rain';
+    if (c === 3 || c === 45 || c === 48) return 'cloudy';
+    if (c === 2) return 'partly';
+    return 'sunny';
+  }
+  const rainOf = c => [51, 53, 55, 56, 57].includes(c) ? 'drizzle' : [65, 67, 75, 82, 86, 95, 96, 99].includes(c) ? 'heavy' : 'rain';
+  const R0 = Math.PI / 180;
+
+  // sky layer (behind the scene) and effects layer (in front)
+  const skyLayer = el('g', {}, skyG), wxBack = el('rect', { class: 'wx-back', rx: 9, height: 19 }, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
+  let wxKey = '';
+  let sun = null, rays = [], moon = null, stars = [], clouds = [];
+  const SHAPES = [
+    { c: [[-16, 3, 9], [-3, -5, 12], [12, -1, 10], [22, 4, 7]], e: [3, 6, 27, 6.5], top: 17 },                      // puffy
+    { c: [[-14, 2, 8], [-4, -8, 11], [8, -12, 13], [19, -3, 9], [27, 4, 6]], e: [6, 6, 30, 6.5], top: 25 },         // tall
+    { c: [[-30, 3, 6], [-18, -1, 8], [-5, -3, 9], [8, -1, 8], [21, 1, 7], [32, 4, 5]], e: [1, 5, 38, 5], top: 12 }, // long, flat
+    { c: [[-8, 2, 6], [2, -2, 8], [11, 2, 5]], e: [1, 5, 15, 4], top: 10 },                                         // small
+    { c: [[-28, 2, 9], [-15, -8, 12], [1, -13, 14], [17, -8, 12], [30, 1, 9]], e: [1, 7, 40, 7], top: 27 }          // storm
+  ];
+  // [shape, size, height, layer (1 = near, 0 = far)]
+  const SKY = {
+    sunny: ['cloud', [[0, .8, 24, 1], [3, .9, 18, 0], [3, .75, 30, 1]]],
+    partly: ['cloud', [[0, 1, 24, 1], [1, .8, 30, 0], [3, 1, 16, 0], [2, .85, 22, 1], [0, .85, 28, 1]]],
+    cloudy: ['cloud-grey', [[2, 1.15, 22, 1], [1, 1.05, 32, 0], [0, 1.25, 24, 1], [2, .95, 18, 0], [1, 1.15, 30, 1], [0, .9, 16, 0]]],
+    rain: ['cloud-dark', [[1, 1.3, 34, 1], [2, 1.1, 18, 0], [0, 1.4, 26, 1], [2, 1.25, 20, 0], [1, 1.3, 34, 1], [0, 1.05, 16, 0]]],
+    thunder: ['cloud-storm', [[4, 1.2, 36, 1], [2, 1.1, 16, 0], [4, 1.3, 38, 1], [1, 1.05, 28, 0], [4, 1.25, 36, 1], [2, 1, 22, 0]]]
+  };
+  function cloud(cls, shape, s, far) {
+    const sh = SHAPES[shape], g = el('g', { class: cls }, skyLayer);
+    if (far) g.setAttribute('opacity', '.6');
+    sh.c.forEach(([x, y, r]) => el('circle', { cx: x, cy: y, r }, g));
+    const [ex, ey, rx, ry] = sh.e;
+    el('ellipse', { cx: ex, cy: ey, rx, ry }, g);
+    el('ellipse', { class: 'cl-shade', cx: ex, cy: ey + 1.5, rx: rx * .82, ry: ry * .55 }, g);
+    sh.c.filter(c => c[2] >= 9).forEach(([x, y, r]) => el('circle', { class: 'cl-hi', cx: x - r * .3, cy: y - r * .35, r: r * .45 }, g));
+    return { g, s };
+  }
+  function buildSky() {
+    while (skyLayer.firstChild) skyLayer.removeChild(skyLayer.firstChild);
+    sun = moon = null; rays = []; stars = []; clouds = [];
+    const k = WX.kind, wet = k === 'rain' || k === 'thunder';
+    skyLayer.classList.toggle('night', !WX.day);
+    if (!wet && k !== 'cloudy') {
+      if (WX.day) {
+        sun = el('g', {}, skyLayer);
+        el('circle', { class: 'sun-glow', r: 20 }, sun);
+        for (let i = 0; i < 10; i++) rays.push(el('line', { class: 'sun-ray', x1: 0, y1: -15, x2: 0, y2: -21, transform: `rotate(${i * 36})` }, sun));
+        el('circle', { class: 'sun', r: 11 }, sun);
+      } else {
+        moon = el('g', {}, skyLayer);
+        el('circle', { class: 'moon-glow', r: 17 }, moon);
+        el('circle', { class: 'moon', r: 11 }, moon);
+        el('circle', { class: 'moon-bite', cx: 5, cy: -4, r: 9.5 }, moon);
+        for (let i = 0; i < 9; i++) stars.push({ e: el('circle', { class: 'star', r: i % 3 ? .9 : 1.3 }, skyLayer), fx: (i * 0.137 + .05) % 1, y: 6 + (i * 7) % 26, ph: i });
+      }
+    }
+    const phone = W < 640, small = phone ? .9 : 1.4;
+    let farKept = 0;
+    const [cls, all] = SKY[k], list = phone ? all.filter(c => c[3] || farKept++ < 1) : all;
+    const near = list.filter(c => c[3]).length, far = Math.max(1, list.length - near);
+    let ni = 0, fi = 0;
+    list.map((c, i) => [...c, i]).sort((p, q) => p[3] - q[3]).forEach(([shape, s0, y0, layer, i]) => {
+      const sz = s0 * small, c = cloud(cls, shape, sz, !layer);
+      c.layer = layer; c.w = sz * 1.18;   // drawn wider than tall
+      c.fx = layer ? (ni++ + .5) / near : (fi++ + .15) / far;
+      c.y = Math.max(y0 + (OFF - 40) * .5, SHAPES[shape].top * sz + 3);
+      c.v = (layer ? 10 : 5.5) * (1 + (i % 3) * .2);
+      c.ph = i * 1.7;
+      clouds.push(c);
+    });
+    const where = WX.text ? `Haliyal now: ${WX.text}` : '';
+    wxLabel.textContent = where;
+  }
+
+  // effects
+  const rainBack = el('path', { class: 'rain rain-back' }, fxG), rainFront = el('path', { class: 'rain' }, fxG), splash = el('path', { class: 'splash' }, fxG);
+  const bolt = el('path', { class: 'bolt' }, fxG);
+  const flash = el('rect', { class: 'flash', x: 0, y: 0, width: '100%', height: '100%', opacity: 0 }, fxG);
+  const winds = Array.from({ length: 6 }, (_, i) => ({ e: el('path', { class: 'wind', d: i % 2 ? 'M0 0 q26 -7 52 0 t52 0 q14 0 14 -9 q0 -8 -8 -6' : 'M0 0 q30 -6 60 0 t60 0' }, fxG), off: i * 173, v: 230 + (i * 37) % 90, y: 48 + i * 19 }));
+  const specks = Array.from({ length: 14 }, (_, i) => ({ e: el('circle', { class: 'speck', r: 1 + (i % 3) * .5 }, fxG), off: i * 97, v: 120 + (i * 29) % 70, y: 40 + (i * 37) % 120 }));
+  const LEAF = 'M0 -10 L1.4 -7 L3.4 -8 L2.6 -3.4 L6.1 -6.6 L6.7 -4.9 L9.8 -5.4 L8.2 -2.6 L9.4 -1.6 L4.6 1.4 L5.6 3.6 L1.4 2.8 L.5 3.9 L-.5 3.9 L-1.4 2.8 L-5.6 3.6 L-4.6 1.4 L-9.4 -1.6 L-8.2 -2.6 L-9.8 -5.4 L-6.7 -4.9 L-6.1 -6.6 L-2.6 -3.4 L-3.4 -8 L-1.4 -7 Z';
+  const LEAF_VEINS = 'M0 3.6 V-8.2 M0 1.6 L7.6 -4 M0 1.6 L-7.6 -4 M0 2.8 L4.2 1.4 M0 2.8 L-4.2 1.4', LEAF_STEM = 'M0 3.8 Q.3 6.5 1.2 8.6';
+  const leafCols = [['#D9472B', '#A8321C'], ['#E8902E', '#B5661A'], ['#F2B13D', '#B98322'], ['#B33A1E', '#7E2510']];
+  const leaves = Array.from({ length: 9 }, (_, i) => {
+    const [c, dk] = leafCols[i % 4], e = el('g', { class: 'leaf' }, fxG);
+    el('path', { d: LEAF, fill: c, stroke: c }, e);
+    el('path', { class: 'leaf-vein', d: LEAF_VEINS }, e);
+    el('path', { class: 'leaf-stem', d: LEAF_STEM, stroke: dk }, e);
+    return { e, off: i * 151, v: 70 + (i * 23) % 60, y: 46 + (i * 29) % 110, s: .8 + (i % 3) * .2, ph: i * 1.3 };
+  });
+  const drops = Array.from({ length: 320 }, (_, i) => ({ x: hash(i, 1.3), y: hash(i, 2.7), v: hash(i, 4.1), far: hash(i, 5.9) < .33, open: hash(i, 7.3) < .25, k: hash(i, 8.6) }));
+  // drizzle: fine slow dots; rain: streaks; heavy: long fast gusting streaks
+  const RAINS = { drizzle: { per: 9, len: 4.5, v: 150, vr: 50, slant: .05 }, rain: { per: 8, len: 10, v: 300, vr: 90, slant: .14 }, heavy: { per: 4.5, len: 17, v: 470, vr: 110, slant: .2 } };
+
+  function wxFrame(t) {
+    const k = WX.kind, wet = k === 'rain' || k === 'thunder';
+    const winter = WX.season === 'winter' && !wet, autumn = WX.season === 'autumn' && !wet;
+    const windOn = WX.windy || winter;
+    const lx = Math.max(16, (W - 1120) / 2 + 48);
+    wxLabel.setAttribute('x', lx);
+    if (wxKey !== lx + wxLabel.textContent) {   // backing pill so passing clouds never hide the label
+      wxKey = lx + wxLabel.textContent;
+      const w = wxLabel.textContent ? wxLabel.getComputedTextLength() : 0;
+      wxBack.style.display = w ? '' : 'none';
+      wxBack.setAttribute('x', lx - 8); wxBack.setAttribute('y', 1.5); wxBack.setAttribute('width', f1(w + 16));
+    }
+    if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
+    if (moon) place(moon, W - (W < 640 ? 42 : 120), 22);
+    stars.forEach(s => { s.e.setAttribute('cx', (s.fx * W).toFixed(1)); s.e.setAttribute('cy', s.y); s.e.style.opacity = String(.35 + .65 * Math.abs(Math.sin(t * 1.3 + s.ph))); });
+    const drift = (WX.windy ? 3 : 1) * (k === 'thunder' ? 1.5 : 1) * (winter ? 1.4 : 1), margin = 110, span = W + margin * 2;
+    clouds.forEach(c => {
+      c.x = ((c.fx * span - t * c.v * drift) % span + span) % span - margin;
+      c.yy = c.y + Math.sin(t * .45 + c.ph) * 1.6;
+      place(c.g, c.x, c.yy, ` scale(${f1(c.w)} ${f1(c.s)})`);
+    });
+    // rain falls from under the near clouds, plus some from the open sky
+    rainFront.style.display = rainBack.style.display = splash.style.display = wet ? '' : 'none';
+    if (wet) {
+      const P = RAINS[WX.rain] || RAINS.rain, gr0 = (cur && cur.ground) || { y: FLOOR, type: 'splash' }, gr = { y: gr0.y + OFF, type: gr0.type };
+      const src = clouds.filter(c => c.layer), n = Math.min(drops.length, Math.round(W / P.per));
+      const slant = P.slant + (WX.windy ? .16 : 0) + (WX.rain === 'heavy' ? Math.sin(t * .6) * .07 : 0);
+      let dF = '', dB = '', dS = '';
+      for (let i = 0; i < n; i++) {
+        const r = drops[i], v = (P.v + r.v * P.vr) * (r.far ? .75 : 1), len = P.len * (r.far ? .7 : 1);
+        let x0, y0;
+        if (r.open || !src.length) { x0 = r.x * (W + 120) - 20; y0 = 30; }
+        else { const c = src[i % src.length]; x0 = c.x + (r.x - .5) * 50 * c.w; y0 = c.yy + 8 * c.s; }
+        const gy = r.far ? gr.y - 6 : gr.y, sp = gy - y0;
+        if (sp < 10 || (!r.open && r.k > clamp(sp / 120, .3, 1))) continue;   // short drops under low clouds: fewer of them
+        const ph = (r.y * sp + t * v) % sp, y = y0 + ph, x = x0 - ph * slant, l = Math.min(len, gy - y);
+        if (l > .4) { const d = `M${f1(x)} ${f1(y)}l${f1(-l * slant)} ${f1(l)}`; if (r.far) dB += d; else dF += d; }
+        const age = ph / v;
+        if (!r.far && age < .22 && !(gr.type === 'splash' && WX.rain === 'drizzle')) {
+          const sx = x0 - sp * slant;
+          if (gr.type === 'splash') { const q = .5 + age * 4; dS += `M${f1(sx - 1)} ${gy}q${f1(-2 * q)} ${f1(-4 * q)} ${f1(-4 * q)} ${f1(-q)}M${f1(sx + 1)} ${gy}q${f1(2 * q)} ${f1(-4 * q)} ${f1(4 * q)} ${f1(-q)}`; }
+          else { const w = 1.5 + age * 22; dS += `M${f1(sx - w)} ${gy}a${f1(w)} ${f1(w * .28)} 0 0 0 ${f1(2 * w)} 0`; }
+        }
+      }
+      rainFront.setAttribute('d', dF); rainBack.setAttribute('d', dB); splash.setAttribute('d', dS);
+      rainFront.classList.toggle('drizzle', WX.rain === 'drizzle'); rainBack.classList.toggle('drizzle', WX.rain === 'drizzle');
+    }
+    // thunder: the bolt drops from one of the storm clouds and lights the sky
+    const ph = t % 4.6, on = k === 'thunder' && (ph < .14 || (ph > .26 && ph < .36));
+    bolt.style.display = on ? '' : 'none';
+    flash.setAttribute('opacity', on ? (ph < .14 ? .28 : .16) : 0);
+    skyLayer.classList.toggle('lit', on);
+    if (on) {
+      const fr = clouds.filter(c => c.layer), c = fr[Math.floor(t / 4.6) % (fr.length || 1)];
+      const bx = c ? c.x : W * .5, by = c ? c.yy + 9 * c.s : 34;
+      bolt.setAttribute('d', `M${f1(bx)} ${f1(by)} l-9 26 h8 l-7 24 l20 -32 h-9 l8 -18 Z`);
+    }
+    // wind
+    winds.forEach(w => {
+      w.e.style.display = windOn ? '' : 'none';
+      w.e.classList.toggle('cold', winter && !WX.windy);
+      if (windOn) { const sp = WX.windy ? 1 : .6, x = ((t * w.v * sp + w.off) % (W + 320)) - 220; place(w.e, x, w.y + OFF - 40 + Math.sin(t * 1.4 + w.off) * 4); }
+    });
+    specks.forEach(s => {
+      s.e.style.display = winter ? '' : 'none';
+      if (winter) { s.e.setAttribute('cx', (((t * s.v + s.off) % (W + 40)) - 20).toFixed(1)); s.e.setAttribute('cy', (s.y + OFF - 40 + Math.sin(t * 2 + s.off) * 6).toFixed(1)); }
+    });
+    // maple leaves
+    leaves.forEach((l, i) => {
+      const show = (autumn || (WX.windy && !wet && WX.season !== 'winter' && i < 5)) && !(cur && cur.noLeaves);
+      l.e.style.display = show ? '' : 'none';
+      if (show) {
+        const sp = WX.windy ? 2.2 : 1, x = ((t * l.v * sp + l.off) % (W + 120)) - 60, y = l.y + OFF - 40 + Math.sin(t * 1.6 + l.ph) * 14;
+        const flip = .3 + .7 * Math.abs(Math.cos(t * 2.2 + l.ph));   // tumbling: the leaf turns edge-on and back
+        place(l.e, x, y, ` rotate(${f1(((t * 120 + l.off) * (i % 2 ? 1 : -1)) % 360)}) scale(${f1(l.s * flip)} ${l.s})`);
+      }
+    });
+    // umbrella: held with both hands when they're free, one hand otherwise; tipped into the rain
+    RAIN = wet;
+    MEN.forEach(m => {
+      const show = wet && cur && cur.g.contains(m.g);
+      m.umb.style.display = show ? '' : 'none';
+      if (!show) return;
+      const two = !m.busyR, side = two ? m.dir : -m.dir;
+      const into = (WX.windy ? 10 : 4) + (WX.rain === 'heavy' ? 3 : 0) + Math.sin(t * 1.7 + m.seed) * 2.5 - (m.tilt || 0) * .6;
+      const phi = (two ? -13 : 14) * m.dir + into, sp = Math.sin(phi * R0), cp = Math.cos(phi * R0);
+      const gx = side * (two ? 14 : 13), gy = -62;
+      place(m.umb, gx + 40 * sp, gy - 40 * cp, ` rotate(${f1(phi)})`);
+      m.hand.L = { x: gx, y: gy };
+      if (two) m.hand.R = { x: gx - 7 * sp, y: gy + 7 * cp };
+    });
+  }
+  window.__wx = wxFrame;
+
+  function applyWx(c) {
+    let o = qs.get('weather');
+    if (!['sunny', 'partly', 'cloudy', 'rain', 'drizzle', 'heavy', 'thunder', 'windy', 'night'].includes(o)) o = null;   // ignore anything else in the address bar
+    if (o) {
+      WX.kind = o === 'night' || o === 'windy' ? 'sunny' : (o === 'drizzle' || o === 'heavy') ? 'rain' : o;
+      WX.rain = o === 'drizzle' ? 'drizzle' : (o === 'heavy' || o === 'thunder') ? 'heavy' : 'rain';
+      WX.day = o !== 'night' && !qs.has('night'); WX.windy = o === 'windy' || qs.has('windy'); WX.text = `preview (${o})`;
+    } else if (c) {
+      WX.kind = kindOf(c.weather_code); WX.rain = rainOf(c.weather_code); WX.day = c.is_day === 1;
+      WX.windy = c.wind_speed_10m >= 25 || c.wind_gusts_10m >= 40;
+      WX.text = `${Math.round(c.temperature_2m)}°C, ${DESC[c.weather_code] || 'weather unavailable'}${WX.windy ? ', windy' : ''}`;
+    } else {
+      const h = istNow().h; WX.kind = 'sunny'; WX.day = h >= 6 && h < 18; WX.windy = false; WX.text = '';
+    }
+    WX.season = seasonNow();
+    buildSky();
+    if (still) render(0);
+  }
+  const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=15.3306&longitude=74.7647&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,is_day&timezone=Asia%2FKolkata';
+  async function loadWx() {
+    if (['sunny', 'partly', 'cloudy', 'rain', 'drizzle', 'heavy', 'thunder', 'windy', 'night'].includes(qs.get('weather'))) return applyWx(null);
+    try {
+      let c = null;
+      try { const s = JSON.parse(localStorage.getItem('wx-haliyal') || 'null'); if (s && Date.now() - s.at < 30 * 60e3) c = s.cur; } catch (e) {}
+      if (!c) {
+        const r = await fetch(WX_URL); if (!r.ok) throw new Error('weather ' + r.status);
+        c = (await r.json()).current;
+        try { localStorage.setItem('wx-haliyal', JSON.stringify({ at: Date.now(), cur: c })); } catch (e) {}
+      }
+      applyWx(c);
+    } catch (e) { applyWx(null); }
+  }
+  applyWx(null);
+  loadWx();
+  setInterval(loadWx, 60 * 60e3);
+
+  /* ---------- Birthday: party poppers every 14 August (India time) ---------- */
+  const today = istNow();
+  if ((today.d === 14 && today.m === 8) || qs.has('birthday')) {
+    const tag = document.createElement('span');
+    tag.className = 'bday'; tag.textContent = '🎉 It’s my birthday today!';
+    const top = document.querySelector('.monitor-top'); top.insertBefore(tag, top.children[1] || null);
+    if (!still) {
+      const cv = document.createElement('canvas'); cv.className = 'confetti'; cv.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(cv);
+      const g2 = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), RD = Math.PI / 180;
+      const cols = ['#F2B13D', '#D9472B', '#7FB2E5', '#25D366', '#FFFFFF', '#E8902E', '#C084FC'];
+      let parts = [], last = -1e9, n = 0;
+      const fit = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; g2.setTransform(dpr, 0, 0, dpr, 0, 0); };
+      fit(); window.addEventListener('resize', fit);
+      const base = side => [side < 0 ? 34 : innerWidth - 34, innerHeight - (innerWidth < 640 ? 84 : 100)];
+      function pop(side) {
+        const [x0, y0] = base(side);
+        for (let i = 0; i < 90; i++) {
+          const a = (side < 0 ? -62 : -118) + (Math.random() - .5) * 44, sp = 8 + Math.random() * 10;
+          parts.push({ x: x0, y: y0, vx: Math.cos(a * RD) * sp, vy: Math.sin(a * RD) * sp, w: 4 + Math.random() * 5, h: 7 + Math.random() * 6, r: Math.random() * 6.3, vr: (Math.random() - .5) * .45, c: cols[i % cols.length], life: 0 });
+        }
+      }
+      function popper(side, kick) {
+        const [x, y] = base(side);
+        g2.save(); g2.translate(x, y); g2.rotate((side < 0 ? 28 : -28) * RD); g2.scale(1 + kick * .15, 1 + kick * .15);
+        g2.beginPath(); g2.moveTo(0, -24); g2.lineTo(-10, 12); g2.lineTo(10, 12); g2.closePath();
+        g2.fillStyle = '#F2B13D'; g2.fill();
+        g2.strokeStyle = '#D9472B'; g2.lineWidth = 2.5; g2.beginPath(); g2.moveTo(-6, 2); g2.lineTo(6, 2); g2.moveTo(-3, -8); g2.lineTo(3, -8); g2.stroke();
+        g2.restore();
+      }
+      const loopC = now => {
+        if (now - last > 5000) { last = now; pop(n++ % 2 ? 1 : -1); setTimeout(() => pop(n++ % 2 ? 1 : -1), 600); }
+        g2.clearRect(0, 0, innerWidth, innerHeight);
+        parts = parts.filter(p => p.y < innerHeight + 30 && p.life < 420);
+        parts.forEach(p => {
+          p.vy += .22; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+          g2.save(); g2.translate(p.x, p.y); g2.rotate(p.r); g2.globalAlpha = Math.min(1, (420 - p.life) / 60);
+          g2.fillStyle = p.c; g2.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 1.7)) + 1); g2.restore();
+        });
+        const kick = Math.max(0, 1 - (now - last) / 300);
+        popper(-1, kick); popper(1, kick);
+        requestAnimationFrame(loopC);
+      };
+      requestAnimationFrame(loopC);
+    }
+  }
+
+  if (still) render(0);
+
+  /* ---------- Photo protection (deterrent only) ---------- */
+  const guarded = e => e.target.closest && e.target.closest('.gallery, .portrait, dialog.viewer, .wa-head');
+  document.addEventListener('contextmenu', e => { if (guarded(e)) e.preventDefault(); });
+  document.addEventListener('dragstart', e => { if (guarded(e)) e.preventDefault(); });
+
+  /* ---------- Music: generated in the browser ---------- */
+  const btn = document.getElementById('music'), label = document.getElementById('music-label');
+  let ctx = null, master = null, timer = null, next = 0, step = 0;
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+  const scale = [69, 72, 74, 76, 79, 81];
+  function voice(freq, at, dur, type, gain, dest) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(gain, at + Math.min(1.6, dur * 0.3));
+    g.gain.linearRampToValueAtTime(0, at + dur);
+    o.connect(g); g.connect(dest); o.start(at); o.stop(at + dur + 0.05);
+  }
+  function pluck(freq, at, dest) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.22, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.4);
+    o.connect(g); g.connect(dest); o.start(at); o.stop(at + 1.5);
+  }
+  function build() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+    const delay = ctx.createDelay(); delay.delayTime.value = 0.42;
+    const fb = ctx.createGain(); fb.gain.value = 0.35;
+    delay.connect(fb); fb.connect(delay); delay.connect(lp);
+    lp.connect(master); master.connect(ctx.destination);
+    ctx.pad = lp; ctx.echo = delay;
+  }
+  function schedule() {
+    while (next < ctx.currentTime + 1.2) {
+      const beat = 0.5, bar = 16;
+      if (step % bar === 0) chords[(step / bar) % chords.length].forEach(n => { voice(hz(n), next, bar * beat + 1.5, 'triangle', 0.05, ctx.pad); voice(hz(n - 12), next, bar * beat + 1.5, 'sine', 0.04, ctx.pad); });
+      if (step % 2 === 0 && Math.random() < 0.55) { const f = hz(scale[Math.floor(Math.random() * scale.length)]); pluck(f, next, ctx.echo); pluck(f, next, ctx.pad); }
+      next += beat; step++;
+    }
+  }
+  btn.addEventListener('click', async () => {
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    if (on) {
+      if (!ctx) build();
+      await ctx.resume();
+      next = ctx.currentTime + 0.1;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.linearRampToValueAtTime(0.6, ctx.currentTime + 2);
+      schedule(); timer = setInterval(schedule, 250);
+      btn.setAttribute('aria-pressed', 'true'); label.textContent = 'Pause music';
+    } else {
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8);
+      clearInterval(timer); setTimeout(() => ctx.suspend(), 900);
+      btn.setAttribute('aria-pressed', 'false'); label.textContent = 'Play music';
+    }
+  });
+})();
