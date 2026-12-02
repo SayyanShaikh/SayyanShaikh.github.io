@@ -263,7 +263,7 @@
     let sx = 0;
     return {
       g, ground: { y: FLOOR, type: 'splash' },
-      layout() { const bx = Math.round(W * (W < 640 ? .62 : .72)); place(board, bx, FLOOR - 86); sx = bx - 30; },
+      layout() { const bx = Math.round(W * (W < 640 ? .52 : .72)); place(board, bx, FLOOR - 86); sx = bx - 30; },   // phones: room for the night hilltop
       frame(t) {
         const a = (sx + 30) / speed, b = a + teach, d = b + (W + 30 - sx) / speed, c = t % (d + pause);
         if (c < a) { place(m.g, -30 + c * speed, FLOOR + stride(m, t, true)); chalk.style.strokeDashoffset = '1'; }
@@ -744,7 +744,7 @@
   // sky layer (behind the scene) and effects layer (in front)
   const skyLayer = el('g', {}, skyG), wxBack = el('rect', { class: 'wx-back', rx: 9, height: 19 }, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
   let wxKey = '';
-  let sun = null, rays = [], moon = null, stars = [], clouds = [], meteor = null, starKey = '', wolf = null;
+  let sun = null, rays = [], moon = null, stars = [], clouds = [], meteor = null, starKey = '', wolf = null, moonFull = false;
   // 2D cartoon clouds: puffs (x, y, r) along the top and a flat bottom at B
   const SHAPES = [
     { c: [[-20, 0, 9], [-7, -7, 12.5], [9, -5, 11], [21, 0, 8]], B: 8 },                                 // classic
@@ -902,41 +902,42 @@
     el('circle', { class: 'moon-mare crater', cx: -2.5, cy: 11.5, r: 1.1 }, seas);
   }
 
-  // full-moon nights: a wolf stands on a rocky mound and howls at the Moon, lit from the Moon's side.
-  // Wolf outline: "Wolf howling", public domain (CC0), https://freesvg.org/wolf-howling (traced; fur added)
-  const WOLF_D = 'M339 107L341 108L401 197L437 211L454 223L462 232L622 484L620 485L593 485L572 483L558 480L534 470L520 461L508 451L505 446L507 403L565 450L506 377L502 372L500 375L500 375Q509 391 508 404L496 388L496 388Q505 405 504 418L491 404L491 404Q499 416 498 426L489 413L489 413Q505 437 504 456L485 426L485 426L485 426Q492 436 493 445L483 439L483 439Q488 447 489 455L481 452L481 452Q494 467 496 480L480 463L480 463Q498 483 500 500L478 473L478 473Q488 485 489 495L477 483L477 483L477 483Q484 493 485 503L476 499L476 499Q489 514 491 528L474 516L474 516Q485 529 486 541L473 534L473 534L473 534Q488 547 491 560L473 545L473 545Q488 559 491 573L473 561L473 561Q485 573 487 585L473 577L473 577L475 602L479 627L483 642L487 654L487 654Q498 658 503 664L491 663L491 663Q506 668 513 677L497 675L497 675L497 675Q514 677 523 685L504 684L504 684Q517 686 523 692L508 691L508 691L508 691Q536 690 551 701L518 702L518 702L518 702Q543 698 558 706L527 710L527 710L527 710Q541 709 551 714L543 721L543 721L543 721Q551 718 558 719L551 724L551 724Q564 722 574 724L572 733L572 733L572 733Q588 722 602 722L588 736L588 736Q600 728 610 728L600 739L600 739Q613 729 625 729L611 741L611 741L611 741Q619 736 627 735L627 742L627 742Q636 734 644 732L637 742L637 742Q645 734 654 733L647 743L647 743L647 743Q656 734 664 732L660 742L660 742Q669 732 678 730L671 742L671 742Q683 727 696 723L685 741L685 741Q696 726 708 722L695 740L695 740Q702 732 711 730L707 740L707 740Q717 729 727 727L722 739L722 739Q738 717 754 712L733 738L733 738L733 738Q751 720 768 717L746 739L746 739Q760 726 773 724L760 740L760 740L760 740Q769 735 778 736L775 743L775 743Q790 733 803 733L790 746L790 746L790 746Q807 736 820 738L802 750L802 750Q814 744 824 745L814 754L814 754L814 754Q828 749 838 752L827 760L827 760Q838 758 847 760L842 767L842 767L842 767Q861 763 874 769L856 776L856 776Q873 773 885 777L867 784L867 784Q882 779 892 783L873 788L873 788L873 788Q890 786 900 792L882 796L882 796Q898 795 908 801L893 806L893 806Q908 803 917 808L899 811L899 811L952 840L952 840Q964 837 973 839L963 846L963 846Q977 842 987 845L977 853L977 853L1004 864L1041 876L1079 884L1116 888L1162 888L1206 883L1253 872L1292 858L1341 833L1369 814L1401 789L1426 763L1438 749L1470 705L1471 705L1482 790L1484 826L1484 826Q1489 830 1491 830L1474 836L1474 836Q1488 840 1494 838L1467 844L1467 844Q1479 849 1484 848L1456 855L1456 855Q1469 860 1474 857L1448 863L1448 863Q1456 868 1460 868L1437 874L1437 874Q1449 880 1454 878L1426 886L1426 886Q1436 891 1440 890L1414 898L1414 898Q1430 902 1437 898L1409 903L1409 903L1481 860L1480 870L1475 894L1475 894Q1483 909 1482 922L1471 906L1471 906Q1475 917 1474 926L1466 920L1466 920Q1474 935 1473 947L1462 932L1462 932L1462 932Q1468 950 1465 962L1456 945L1456 945Q1458 955 1455 962L1449 958L1449 958Q1455 973 1453 984L1445 966L1445 966L1445 966Q1465 969 1473 964L1437 978L1437 978Q1450 981 1455 978L1430 989L1430 989Q1440 990 1444 987L1426 994L1426 994L1426 994Q1432 997 1434 996L1419 1002L1419 1002Q1432 1006 1437 1003L1412 1011L1412 1011L1412 1011Q1437 1017 1449 1012L1404 1019L1404 1019Q1413 1023 1416 1022L1396 1028L1396 1028Q1411 1032 1418 1029L1389 1035L1389 1035L1389 1035Q1408 1043 1418 1040L1382 1041L1382 1041Q1390 1047 1393 1046L1370 1050L1370 1050L1370 1050Q1372 1065 1377 1069L1354 1046L1354 1046Q1355 1059 1359 1063L1339 1042L1339 1042Q1341 1055 1346 1059L1329 1040L1329 1040Q1331 1057 1337 1061L1313 1036L1313 1036Q1319 1061 1330 1068L1301 1033L1301 1033Q1304 1046 1309 1050L1292 1031L1292 1031Q1294 1044 1299 1048L1282 1029L1282 1029Q1282 1040 1285 1042L1266 1025L1266 1025L1338 1069L1337 1071L1337 1071Q1351 1082 1359 1081L1327 1076L1327 1076Q1341 1086 1349 1085L1320 1079L1320 1079L1320 1079Q1333 1090 1342 1090L1310 1083L1310 1083Q1316 1091 1319 1092L1296 1089L1296 1089L1296 1089Q1301 1097 1305 1098L1284 1093L1284 1093Q1294 1103 1301 1103L1277 1095L1277 1095L1277 1095Q1286 1107 1293 1109L1266 1097L1266 1097Q1273 1107 1279 1108L1257 1099L1257 1099Q1263 1112 1268 1114L1236 1103L1236 1103L1236 1103Q1239 1111 1241 1112L1225 1103L1225 1103Q1231 1115 1236 1117L1214 1104L1214 1104Q1219 1116 1223 1118L1199 1105L1199 1105Q1207 1118 1214 1120L1190 1105L1190 1105L1190 1105Q1192 1115 1195 1117L1177 1104L1177 1104Q1179 1115 1182 1117L1160 1102L1160 1102L1160 1102Q1165 1121 1172 1126L1143 1099L1143 1099L1143 1099Q1141 1111 1144 1116L1138 1095L1138 1095L1138 1095Q1128 1111 1129 1119L1129 1081L1129 1081Q1122 1090 1122 1093L1121 1068L1121 1068Q1113 1079 1114 1084L1114 1056L1114 1056Q1107 1064 1106 1067L1105 1042L1105 1042Q1099 1048 1098 1050L1096 1029L1096 1029Q1091 1033 1090 1034L1088 1016L1088 1016Q1081 1024 1081 1028L1080 1003L1080 1003Q1069 1027 1072 1041L1077 998L1077 998L1106 1086L1106 1088L1103 1088L1103 1088Q1102 1100 1104 1103L1086 1081L1086 1081L1086 1081Q1084 1089 1086 1091L1076 1076L1076 1076Q1072 1081 1071 1082L1058 1066L1058 1066L1020 1039L984 1003L984 1003Q977 1013 977 1017L975 990L975 990Q969 1001 970 1006L970 983L970 983Q960 997 962 1005L960 969L960 969Q955 975 956 977L954 961L954 961L953 1028L951 1046L943 1077L924 1119L921 1131L920 1142L923 1163L931 1182L1010 1319L995 1377L988 1401L871 1401L862 1400L853 1395L843 1385L839 1377L837 1365L838 1356L841 1348L847 1340L853 1334L866 1329L884 1326L894 1320L900 1313L904 1303L904 1290L901 1281L885 1255L867 1230L849 1212L802 1178L789 1164L779 1147L768 1112L769 1106L773 1100L783 1093L802 1087L853 1077L870 1071L881 1065L892 1056L902 1042L907 1029L909 1018L887 1037L861 1053L833 1063L773 1079L761 1086L752 1097L751 1104L792 1299L729 1399L724 1401L593 1400L589 1399L583 1381L583 1363L586 1350L596 1335L604 1328L617 1323L626 1322L656 1321L668 1319L679 1315L691 1307L706 1290L709 1270L708 1253L706 1242L702 1229L692 1212L682 1199L666 1183L625 1148L606 1128L593 1107L585 1091L575 1066L570 1047L566 1020L566 994L571 964L578 944L589 923L599 909L599 909Q607 925 605 932L610 896L610 896Q618 916 614 925L618 887L618 887L608 895L608 895Q607 908 601 917L595 908L595 908L595 908Q596 920 592 928L587 919L587 919Q587 932 582 941L576 933L576 933L576 933Q581 948 578 958L570 945L570 945Q573 956 571 964L565 954L565 954Q569 965 567 973L562 960L562 960L553 989L549 1015L548 1037L550 1059L556 1089L568 1123L556 1112L546 1097L538 1079L532 1059L527 1026L527 1005L529 984L534 959L534 959Q534 965 534 966L524 956L524 956L524 956Q528 966 531 968L509 957L509 957L509 957Q514 966 516 967L493 961L493 961L493 961Q489 974 482 979L483 966L483 966L483 966Q482 985 474 994L473 974L473 974L473 974Q474 985 470 993L466 983L466 983L466 983Q470 997 467 1007L460 993L460 993L457 1003L456 1021L467 1083L470 1120L470 1152L468 1190L469 1250L477 1302L490 1355L489 1371L483 1384L478 1390L469 1397L461 1400L399 1400L387 1398L373 1392L364 1383L360 1373L360 1361L361 1355L368 1343L372 1339L381 1334L393 1332L404 1327L410 1318L411 1306L396 1228L385 1186L375 1158L359 1130L376 1064L379 1045L380 1008L377 978L375 973L359 966L337 949L351 1023L354 1047L356 1083L354 1129L342 1208L339 1248L341 1302L348 1353L346 1368L341 1379L335 1388L324 1396L314 1400L254 1400L245 1399L228 1393L224 1390L219 1384L216 1375L216 1367L221 1351L233 1338L241 1334L253 1332L259 1328L263 1323L268 1310L273 1281L272 1250L268 1207L258 1144L244 1076L230 1018L212 954L187 882L187 882Q174 904 176 917L182 874L182 874Q173 887 174 894L177 865L177 865Q169 875 169 880L170 851L170 851Q163 855 162 856L161 835L161 835L161 835Q154 842 154 846L157 826L157 826Q146 837 145 842L150 808L150 808L150 808Q137 818 136 825L145 792L145 792Q134 804 133 812L143 785L143 785L143 785Q133 792 132 797L141 774L141 774Q125 786 123 796L139 763L139 763Q126 771 124 778L136 747L136 747Q121 759 120 769L135 739L135 739L135 739Q122 746 119 751L134 724L134 724L134 724Q121 729 119 735L134 712L134 712Q127 714 125 717L135 701L135 701Q110 714 105 728L135 691L135 691L135 691Q116 697 112 705L137 678L137 678Q117 685 112 694L139 666L139 666Q129 669 127 672L140 657L140 657L140 657Q121 660 115 668L143 645L143 645Q132 647 129 650L147 635L147 635Q136 636 133 639L150 624L150 624Q130 628 124 636L153 614L153 614L153 614Q137 613 131 617L160 599L160 599Q129 601 118 613L166 588L166 588Q154 587 150 590L170 578L170 578L170 578Q161 575 158 576L178 566L178 566Q162 563 156 567L186 554L186 554L186 554Q166 549 157 554L194 545L194 545Q181 541 175 544L201 536L201 536Q186 530 179 533L213 522L213 522L213 522Q197 516 190 519L221 515L221 515Q210 508 205 510L233 504L233 504L233 504Q226 499 222 500L240 499L240 499Q234 494 231 494L250 491L250 491Q238 484 231 486L260 484L260 484L260 484Q253 478 250 479L268 479L268 479Q242 463 226 466L280 473L280 473Q273 467 270 467L289 467L289 467Q280 461 274 462L295 464L295 464L308 454L323 437L333 418L339 393L339 373L337 359L330 340L315 315L308 299L302 275L302 260L306 240L312 226L317 220L346 271L313 184L311 175L311 158L317 136L329 117ZM422 241 L436 257 L448 274 L457 294 L444 276 L431 280 L426 279 L421 274 L421 273 L427 273 L428 267 L433 264 L433 262 L431 258 L425 254Z';
-  const WOLF_ROCK = 'M-70 1640 L-48 1600 L-30 1584 L-8 1552 L24 1530 L40 1504 L72 1486 L96 1458 L128 1430 L160 1414 L214 1404 L300 1406 L392 1399 L470 1405 L560 1401 L660 1404 L760 1402 L852 1408 L912 1418 L948 1440 L986 1452 L1012 1478 L1040 1500 L1060 1528 L1092 1548 L1112 1580 L1140 1604 L1160 1640 Z';
-  (() => {   // shared defs, in the outline's own units (the wolf is about 1300 tall)
-    const f = el('filter', { id: 'wolf-rim', x: '-10%', y: '-10%', width: '120%', height: '120%', 'color-interpolation-filters': 'sRGB' }, defs);
-    el('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: 24, result: 'h0' }, f);
-    el('feFlood', { 'flood-color': '#8FA8D6', 'flood-opacity': .24 }, f);
-    el('feComposite', { in2: 'h0', operator: 'in', result: 'halo' }, f);   // faint moonlight around the shape
-    el('feOffset', { in: 'SourceAlpha', dx: -8, dy: 8, result: 'sh' }, f);
-    el('feComposite', { in: 'SourceAlpha', in2: 'sh', operator: 'out', result: 'edge' }, f);   // the edges facing the Moon (up and right)
-    el('feGaussianBlur', { in: 'edge', stdDeviation: 3, result: 'eb' }, f);
-    el('feFlood', { 'flood-color': '#E6EEFF', 'flood-opacity': .62 }, f);
+  // Night hilltop, from Sayyan's own photograph: on a rocky summit, figures take turns under the Moon --
+  // a wolf, a second wolf, the man looking up at the sky, then a wolf howling -- each fading in as the last fades out.
+  // Silhouettes traced from the photo; units are the photo's pixels (scene 640 x 460, hill foot at y = 460).
+  const HILL_D = 'M400.5 265l10.5-0.5l9 1l12-1l10 3.5l8-0.5l7 4l5 0l9.5 3.5l10 6l9 8l19 13l22 23l15.5 5.5l0.5 2.5l-1 7l6 5l-2 8l2 3l6.5 1.5l9-1l2.5 3.5l5 2l3.5 3.5l7 1l12 7l3 10l8 4l12 3l19.5 10.5l1 3l-0.5 55.5l-641 0l-2.5-0.5l0-57l9-6l6-2l9-5l4.5-3.5l2-6l17.5-8.5l9.5-2.5l6 0l6 3l15-1l68 0l8.5-7.5l5.5-7.5l17.5-27.5l11.5-22.5l5 0l17-5l7-5l17-6l4 0l15-7l13 2l15-1l4-3l9-2l18 1l6 2l8-2l9 0l9-2l5 0.5l7-1.5l4-5l3-2l22-1l6-1z';
+  const FIGS = [
+    { d: 'M199.5 209l4.5 1.5l4-1l1.5 7.5l9 9l9.5 4.5l0.5 1.5l-2.5 6.5l-9 1l-5.5 4.5l-1 19l-4 16l-4.5 9.5l-3 2l-5.5 8.5l-2 16l1 14l-0.5 40.5l-3 1l-107 0l-7 1l2.5-6.5l-5.5-6.5l-1.5-7.5l5-12l0-6l2-3l2-12l8.5-17.5l8.5-9.5l20-15l18.5-9.5l7-1l8-4l9.5-9.5l6-3l6.5-5.5l3-4l1.5-3.5l-0.5-3.5l7.5-7.5l10.5-7.5zM160.5 318l4.5-0.5l2.5 2.5l1 13l2 5l-2 10l-4.5 1.5l-14 0l-6 1l-8.5 3.5l-15.5 13.5l-8 0l-2.5-1.5l-1-6l3.5-6.5l10.5-13.5l2-4l1-8l2.5-3.5l2-1l19-1l4-3z', mouth: [228, 231], howl: false },
+    { d: 'M314.5 126l5 0l2.5 6.5l8 8l3 2l7 1l0.5 1.5l-3.5 7.5l-9.5 3.5l-3 4l2 13l0 4l-2 3l1 11l-3 3l0 5l-3 3l-1 10l-11 29l1 6l-1 7l2 22l2 4l5.5 2l-7 0.5l-4 4l-36 0l-1.5 12.5l-1.5 1.5l-25 1l-2 6l-2 1l-30 1l0-2l2-2l10-3l9 3l3 0l4.5-2.5l0-6l-3-12l0-11l1-9l4-9l0-8l7.5-14.5l8.5-11.5l6.5-15.5l11-10l3.5-6.5l1-7l6.5-5.5l6-10l0-9l4-4l11-18l6-4zM295.5 249l3.5 0.5l3.5 5.5l4 20l-0.5 7.5l-3 2l-2-0.5l-4 1.5l-3.5-1.5l-2-3l0-17l-1-3l1-8z', mouth: [340, 144], howl: false },
+    { d: 'M382.5 9l3.5-0.5l3.5 1.5l5 6l6.5 2.5l1 4l3.5 3.5l0.5 4l-5.5 5l0 6l3 7l0 8l4 8l1 10l5 10l1 6l0 8l2 9l2 23l5 21l0 23l4 31l-1 2l-4.5 2.5l0 5l-3.5 5.5l-6.5 0.5l-4-1l-3 2l-9.5 25.5l0 4l3 7l3.5 1.5l14 0l3.5 4.5l5.5 2.5l4 6.5l-2 0.5l-17-5.5l-9 11.5l-31 3l-22 0l-1-1l7-3l7 0l7-3l3-2l2.5-3.5l-3-8l0-7l2-6l2-19l-1-9l-3.5-2.5l-6.5-0.5l-5-4l-1-2l0-7l2-14l0-23l2-20l6-33l-3-33l0-15l3-11l6.5-7.5l1.5-3.5l-8-13l0-6l3.5-9.5z', mouth: [406, 30], howl: false, man: true },
+    { d: 'M539.5 172l2.5 0.5l1 3.5l-3.5 5l0 2l1.5 1.5l5 0l0.5 2.5l-11 10l-2 3l-1 6l1 5l-2 6l1 5l-6 11l0 4l-6 12l1 5l-3 9l-4 2l-2 3l-2 8l-1 24l-1 3l1.5 8l-1 0.5l-56.5-30.5l-0.5-1l2.5-7l-1-9l16.5-30.5l6.5-8.5l10.5-8.5l13-17l0-6l7.5-7.5l8.5-5.5l8-3l9 0z', mouth: [541, 172], howl: true }
+  ];
+  (() => {
+    const f = el('filter', { id: 'scene-rim', x: '-10%', y: '-10%', width: '120%', height: '120%', 'color-interpolation-filters': 'sRGB' }, defs);
+    el('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: 7, result: 'h0' }, f);
+    el('feFlood', { 'flood-color': '#8FA8D6', 'flood-opacity': .3 }, f);
+    el('feComposite', { in2: 'h0', operator: 'in', result: 'halo' }, f);   // faint moonlight around the shapes
+    el('feOffset', { in: 'SourceAlpha', dx: 0, dy: 2.4, result: 'sh' }, f);
+    el('feComposite', { in: 'SourceAlpha', in2: 'sh', operator: 'out', result: 'edge' }, f);   // edges facing the Moon above
+    el('feGaussianBlur', { in: 'edge', stdDeviation: .8, result: 'eb' }, f);
+    el('feFlood', { 'flood-color': '#E6EEFF', 'flood-opacity': .7 }, f);
     el('feComposite', { in2: 'eb', operator: 'in' }, f);
     el('feComposite', { in2: 'SourceAlpha', operator: 'in', result: 'rim' }, f);
     const m = el('feMerge', {}, f);
     ['halo', 'SourceGraphic', 'rim'].forEach(k => el('feMergeNode', { in: k }, m));
-    const sh = el('linearGradient', { id: 'wolf-sheen', gradientUnits: 'userSpaceOnUse', x1: 900, y1: 300, x2: 700, y2: 1100 }, defs);
-    [[0, .5], [.45, .14], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#3A4A6A', 'stop-opacity': a }, sh));
     const mist = el('radialGradient', { id: 'wolf-mist' }, defs);
     [[0, .75], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#E8F0FF', 'stop-opacity': a }, mist));
-    // head and body pieces overlap at the neck; the head piece also keeps the open lower jaw
-    el('path', { d: 'M0 0 H720 V500 H530 V458 H0 Z' }, el('clipPath', { id: 'wolf-head-clip' }, defs));
-    el('path', { d: 'M0 440 H530 V494 H700 V440 H1700 V1800 H0 Z' }, el('clipPath', { id: 'wolf-body-clip' }, defs));
+    const fade = el('linearGradient', { id: 'hill-fade-g', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 640, y2: 0 }, defs);
+    [[0, 0], [.14, 1], [.86, 1], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#fff', 'stop-opacity': a }, fade));
+    el('rect', { width: 640, height: 470, fill: 'url(#hill-fade-g)' }, el('mask', { id: 'hill-fade', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 640, height: 470 }, defs));
   })();
   function buildWolf() {
-    const g = el('g', {}, wolfG), lit = el('g', { filter: 'url(#wolf-rim)' }, g);
-    const shape = parent => ['wolf-fill', 'wolf-sheen'].forEach(c => el('path', { class: c, d: WOLF_D, 'fill-rule': 'evenodd' }, parent));
-    el('path', { class: 'wolf-rock', d: WOLF_ROCK, 'fill-rule': 'evenodd' }, lit);
-    el('circle', { class: 'wolf-fill', cx: 415, cy: 446, r: 84 }, lit);   // neck joint, hides the seam when the head moves
-    shape(el('g', { 'clip-path': 'url(#wolf-body-clip)' }, lit));
-    const head = el('g', {}, lit);
-    shape(el('g', { 'clip-path': 'url(#wolf-head-clip)' }, head));
+    const g = el('g', {}, wolfG), lit = el('g', { mask: 'url(#hill-fade)' }, g);   // the hill fades out at its sides, glow included
+    el('path', { class: 'wolf-rock', d: HILL_D, 'fill-rule': 'evenodd' }, el('g', { filter: 'url(#scene-rim)' }, lit));
+    // each figure is lit on its own, so it fades out as a whole instead of turning into a pale ghost
+    const figs = FIGS.map(F => { const fg = el('g', { filter: 'url(#scene-rim)' }, lit); el('path', { class: 'wolf-fill', d: F.d, 'fill-rule': 'evenodd' }, fg); return fg; });
     const air = el('g', {}, g);   // breath and howl, outside the rim light
-    wolf = { g, head, air, mist: [0, 1, 2, 3].map(() => el('circle', { class: 'wolf-mist', r: 20 }, air)),
+    wolf = { g, figs, mist: [0, 1, 2, 3].map(() => el('circle', { class: 'wolf-mist', r: 5 }, air)),
       arcs: [0, 1, 2].map(() => el('path', { class: 'howl', 'vector-effect': 'non-scaling-stroke' }, air)) };
   }
   function buildSky() {
@@ -947,7 +948,8 @@
     skyLayer.classList.toggle('night', !WX.day);
     if (!WX.day && !wet) starField(k === 'cloudy');   // stars on every dry night, faint when overcast
     glow.on = still || WX.day || wet ? 0 : k === 'cloudy' ? .5 : 1;   // and starlight over the header video
-    if (!WX.day && !wet && k !== 'cloudy' && Math.cos(2 * Math.PI * ph) <= -.96) buildWolf();   // full moon in view (98%+ lit): about 2-3 nights a month
+    moonFull = Math.cos(2 * Math.PI * ph) <= -.96;   // 98%+ lit: about 2-3 nights a month
+    if (!WX.day && !wet) buildWolf();   // the hilltop scene, every dry night
     if (!wet && k !== 'cloudy') {
       if (WX.day) {
         sun = el('g', {}, skyLayer);
@@ -1011,7 +1013,7 @@
     }
     if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
     const sm = W < 640, mx = W - (sm ? 44 : 120), my = sm ? 24 : 30;
-    if (moon) place(moon, mx, my, ` scale(${(sm ? .8 : 1) * (wolf ? 1.3 : 1)})`);   // the full Moon the wolf howls at is bigger
+    if (moon) place(moon, mx, my, ` scale(${(sm ? .8 : 1) * (moonFull ? 1.3 : 1)})`);   // the full Moon is bigger
     if (stars.length && starKey !== W + ',' + OFF) {   // re-place stars only when the stage changes size
       starKey = W + ',' + OFF;
       const n = Math.round(clamp(W / (sm ? 8 : 12), 40, 110)), skyH = OFF + 50;
@@ -1031,27 +1033,33 @@
         place(meteor, x0 + Math.cos(ang * R0) * L * e, y0 + Math.sin(ang * R0) * L * e, ` rotate(${f1(ang)}) scale(${f1(.35 + .65 * fade)} 1)`);
       }
     }
-    if (wolf) {   // 8 s cycle: head lowered, lift it and howl at the Moon, lower it, rest
-      const k = clamp((sm ? W * .38 - 82 : W * .28 - 95) / 1564, .04, .08);   // as big as fits beside the blackboard
-      place(wolf.g, W - (sm ? 10 : 22) - 1494 * k, FLOOR + OFF, ` scale(${k}) translate(0 -1640)`);
-      const c = still ? 2.5 : t % 8, howl = c >= 1 && c < 4.8;
-      const up = c < 1 ? ease(c) : howl ? 1 : c < 6 ? 1 - ease((c - 4.8) / 1.2) : 0;
-      const rot = `rotate(${f1(-28 * (1 - up) + (howl && !still ? Math.sin(t * 8) * .8 : 0))} 415 446)`;
-      wolf.head.setAttribute('transform', rot); wolf.air.setAttribute('transform', rot);
-      const h = still ? 1.2 : c - 1;   // seconds into the howl
-      wolf.mist.forEach((m, j) => {   // breath clouds in the cold air, rising from the muzzle
-        const age = (h + j * .9) % 3.6, on = howl && h > j * .9;
-        m.style.display = on ? '' : 'none';
-        if (!on) return;
-        m.setAttribute('cx', f1(345 + age * 40)); m.setAttribute('cy', f1(95 - age * 80)); m.setAttribute('r', f1(18 + age * 26));
-        m.setAttribute('opacity', f1(Math.min(1, age * 3) * (1 - age / 3.6)));
+    if (wolf) {   // 24 s cycle: each figure holds the summit for 6 s, crossfading with the next
+      const sc = clamp((sm ? W * .48 - 76 : W * .28 - 85) / 640, .16, .3);   // as big as fits beside the blackboard
+      place(wolf.g, W - 8, FLOOR + OFF, ` scale(${-sc} ${sc}) translate(0 -460)`);   // flipped so they face the Moon
+      const T = still ? 2.5 : t % 24;
+      let cur = -1, cu = 0;
+      wolf.figs.forEach((fg, i) => {
+        const u = ((T - 6 * i + .6) % 24 + 24) % 24, a = still ? (i ? 0 : 1) : clamp(u / 1.2, 0, 1) * clamp((7.2 - u) / 1.2, 0, 1);
+        fg.style.display = a > 0 ? '' : 'none';
+        if (a <= 0) return;
+        fg.setAttribute('opacity', f1(a));
+        if (a === 1 && (cur < 0 || u < cu)) { cur = i; cu = u; }
       });
-      wolf.arcs.forEach((a, j) => {   // faint sound waves rising from the muzzle
-        const u = 30 + (h * 105 + j * 85) % 255, r = 24 + u * .32;
-        a.style.display = howl ? '' : 'none';
-        if (!howl) return;
-        a.setAttribute('d', `M${f1(350 - r)} ${f1(100 - u)}Q350 ${f1(100 - u - r * .75)} ${f1(350 + r)} ${f1(100 - u)}`);
-        a.setAttribute('opacity', f1(.55 * (1 - u / 290)));
+      const F = cur >= 0 ? FIGS[cur] : null, h = still ? 1.2 : cu - 1.4, on = F && h >= 0 && h < 4.2;
+      wolf.mist.forEach((m, j) => {   // breath in the cold air
+        const age = (h + j * .9) % 3.6, vis = on && h > j * .9;
+        m.style.display = vis ? '' : 'none';
+        if (!vis) return;
+        m.setAttribute('cx', f1(F.mouth[0] + 4 + age * 5)); m.setAttribute('cy', f1(F.mouth[1] - 3 - age * 15)); m.setAttribute('r', f1(4 + age * 5));
+        m.setAttribute('opacity', f1(Math.min(1, age * 3) * (1 - age / 3.6) * (F.howl ? 1 : .55)));
+      });
+      wolf.arcs.forEach((a, j) => {   // faint sound waves while the wolf howls
+        const vis = on && F.howl;
+        a.style.display = vis ? '' : 'none';
+        if (!vis) return;
+        const u = 8 + (h * 20 + j * 17) % 50, r = 6 + u * .32, x = F.mouth[0] + u * .35, y = F.mouth[1] - u;
+        a.setAttribute('d', `M${f1(x - r)} ${f1(y + r * .2)}Q${f1(x)} ${f1(y - r * .75)} ${f1(x + r)} ${f1(y - r * .2)}`);
+        a.setAttribute('opacity', f1(.55 * (1 - u / 60)));
       });
     }
     const drift = (WX.windy ? 3 : 1) * (k === 'thunder' ? 1.5 : 1) * (winter ? 1.4 : 1), margin = 110, span = W + margin * 2;
