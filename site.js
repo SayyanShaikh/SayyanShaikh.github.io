@@ -796,6 +796,71 @@
     el('path', { class: 'cl-o', d: sh.d, 'vector-effect': 'non-scaling-stroke' }, g);
     return { g, s };
   }
+  /* ---------- Night: glowing stars that come and go over the header video ---------- */
+  // Kept off the eyes, the text and the scene strip, so they read as starlight, not specks on the face.
+  const heroEl = document.querySelector('header.monitor'), glowCv = document.getElementById('hero-stars'), gx = glowCv && glowCv.getContext('2d');
+  const glow = { on: 0, list: [], next: 0, w: 0, h: 0, avoid: [], seen: true, drawn: false };
+  function fitGlow() {
+    if (!gx) return;
+    const r = heroEl.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    glow.w = r.width; glow.h = r.height;
+    glowCv.width = Math.round(r.width * dpr); glowCv.height = Math.round(r.height * dpr);
+    gx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const box = (e, p) => { const b = e.getBoundingClientRect(); return [b.left - r.left - p, b.top - r.top - p, b.right - r.left + p, b.bottom - r.top + p]; };
+    glow.avoid = [...heroEl.querySelectorAll('.monitor-top > *, .hero-id, .hero .lead, .hero .role')].map(e => box(e, 16));
+    glow.avoid.push(box(heroEl.querySelector('.stage'), 0));
+    // brows, eyes and nose in the video frame (object-fit: cover, positioned 50% 32%)
+    const v = document.getElementById('hero-video'), vw = (v && v.videoWidth) || 1280, vh = (v && v.videoHeight) || 720;
+    const k = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * k) * .5, oy = (r.height - vh * k) * .32;
+    glow.avoid.push([ox + .14 * vw * k, oy + .16 * vh * k, ox + .89 * vw * k, oy + .62 * vh * k]);
+    glow.list = []; glow.drawn = true;
+  }
+  if (gx) {
+    fitGlow();
+    if ('ResizeObserver' in window) new ResizeObserver(fitGlow).observe(heroEl); else window.addEventListener('resize', fitGlow);
+    window.addEventListener('load', fitGlow);
+    const hv = document.getElementById('hero-video'); if (hv) hv.addEventListener('loadedmetadata', fitGlow);
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { glow.seen = es[0].isIntersecting; }).observe(heroEl);
+  }
+  function glowFrame(t) {
+    if (!gx) return;
+    if (!glow.on || !glow.seen) { if (glow.drawn) { gx.clearRect(0, 0, glow.w, glow.h); glow.drawn = false; glow.list = []; } return; }
+    const want = Math.round(clamp(glow.w * glow.h / 42000, 4, 12) * glow.on);
+    if (glow.list.length < want && t >= glow.next) {
+      glow.next = t + .4;
+      for (let n = 0; n < 16; n++) {   // look for a free spot
+        const x = 10 + Math.random() * (glow.w - 20), y = 10 + Math.random() * (glow.h - 20);
+        if (glow.avoid.some(([a, b, c, d]) => x > a && x < c && y > b && y < d)) continue;
+        if (glow.list.some(q => Math.hypot(q.x - x, q.y - y) < 80)) continue;
+        const tint = Math.random();
+        glow.list.push({ x, y, t0: t, life: 2.8 + Math.random() * 2.6, s: 1.5 + Math.random() * 1.7, rot: Math.random() * 90,
+          c: tint < .2 ? '255,228,186' : tint < .42 ? '206,226,255' : '255,255,255' });
+        break;
+      }
+    }
+    gx.clearRect(0, 0, glow.w, glow.h);
+    gx.globalCompositeOperation = 'lighter';   // light adds up, like real glow
+    glow.list = glow.list.filter(q => {
+      const p = (t - q.t0) / q.life; if (p >= 1 || p < 0) return false;
+      const a = Math.pow(Math.sin(Math.PI * p), 1.6) * (glow.on < 1 ? .6 : 1), R = q.s * 7.5;
+      const halo = gx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
+      halo.addColorStop(0, `rgba(${q.c},${f1(.7 * a)})`); halo.addColorStop(.22, `rgba(${q.c},${f1(.22 * a)})`); halo.addColorStop(1, `rgba(${q.c},0)`);
+      gx.fillStyle = halo; gx.beginPath(); gx.arc(q.x, q.y, R, 0, 7); gx.fill();
+      // four slim rays that stretch out as the star brightens, turning slowly
+      const L = q.s * (3 + 6.5 * a), w = q.s * .32, ang = (q.rot + p * 35) * R0;
+      gx.fillStyle = `rgba(${q.c},${f1(.85 * a)})`; gx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const u = ang + i * Math.PI / 2, cx = Math.cos(u), cy = Math.sin(u);
+        gx.moveTo(q.x - cy * w, q.y + cx * w); gx.lineTo(q.x + cx * L, q.y + cy * L); gx.lineTo(q.x + cy * w, q.y - cx * w);
+      }
+      gx.fill();
+      gx.fillStyle = `rgba(255,255,255,${f1(a)})`; gx.beginPath(); gx.arc(q.x, q.y, q.s * .55, 0, 7); gx.fill();
+      return true;
+    });
+    gx.globalCompositeOperation = 'source-over';
+    glow.drawn = true;
+  }
+
   // night sky: glittering stars (twinkles, quick glints and spinning sparkles), now and then a shooting star
   const SPARK = 'M0 -5 L.8 -.8 L5 0 L.8 .8 L0 5 L-.8 .8 L-5 0 L-.8 -.8 Z';
   gradH('meteor-grad', [[0, '#FFFFFF', .95], [1, '#BFD8FF', 0]]);
@@ -837,23 +902,41 @@
     el('circle', { class: 'moon-mare crater', cx: -2.5, cy: 11.5, r: 1.1 }, seas);
   }
 
-  // full-moon nights: a wolf on a crag howls at the Moon (drawn facing right, flipped to face it)
-  const ROCK = 'M-46 0 L-44 -8 L-38 -14 L-30 -18 L-26 -23 L-14 -25 L-2 -26 L10 -25 L20 -23 L26 -17 L32 -12 L36 -5 L38 0 Z';
-  const WOLF = 'M-14 0 C-22 0 -32 1 -40 -2 L-43 -5 L-38 -6 L-40 -9 L-34 -9 L-35 -12 L-28 -11 C-25 -11 -22 -12 -20 -14 C-24 -22 -20 -32 -12 -36 C-8 -38 -6 -42 -5 -46 L-7.5 -48 L-4.5 -49.5 L-6.5 -52.5 L-2 -53 L1 -56 L10 -51 L13 -47 L11.5 -44 L15 -41 L13 -38 L15.5 -34 C15.5 -29 14.5 -24 14.5 -20 L14.5 -2.5 Q14.5 0 19 0 L9.5 0 L9.5 -15 Q8 -18 5.5 -15 C3 -12 1 -8 1 -4 Q1 0 6 0 Z';
-  const WOLF_HEAD = 'M-5 3 C-8 -3 -7 -9 -4 -12 L-7.5 -21 L-2.5 -16 L-1.5 -23.5 L2.5 -17.5 C5 -20 8 -24 11 -29 Q13.5 -33.5 14 -31.5 L11.5 -28 L9 -26.5 L12 -25.5 Q12 -24 11 -23.5 C10 -20 10 -18 10.5 -17 L8.5 -15 L10 -12 L8 -9 L7 2 Z';
+  // full-moon nights: a wolf on a crag howls at the Moon, lit from the Moon's side.
+  // Wolf outline: "Howling Grey Wolf Sitting", public domain (CC0), https://freesvg.org/howling-grey-wolf-sitting
+  const WOLF_D = 'm 206.57009,46.199225 c -1.58125,-0.102768 -3.12156,0.239314 -4.36419,0.798482 -2.48523,1.118341 -3.74129,3.166105 -4.98099,5.264062 -0.77131,1.305297 -1.68381,2.885281 -2.61936,4.888056 -0.13541,-0.257134 -0.27954,-0.512726 -0.43093,-0.768908 -0.75557,-1.278647 -1.97204,-2.841271 -4.01775,-3.472758 -2.04574,-0.631499 -4.1316,-0.363666 -6.10478,-0.211247 -0.36054,0.02782 -0.70737,0.150226 -1.00551,0.354882 -0.42944,0.220835 -0.76744,0.585771 -0.95479,1.030842 -2.07625,4.951013 -4.22337,9.989825 -5.04015,14.812041 -0.81676,4.82217 -0.19035,9.101295 0.76467,13.971309 0.9549,4.869973 2.27554,10.526809 3.01227,14.947231 0.73674,4.420423 0.91256,7.625383 0.81961,12.365903 -0.0928,4.74047 -0.46885,10.95678 -0.65907,15.33168 -0.19035,4.37489 -0.18429,6.61581 -0.98859,10.10142 -0.80439,3.48561 -2.51971,8.45717 -3.50233,13.46857 -0.98263,5.01138 -1.17449,9.86629 -1.17449,14.08116 0,4.21487 0.18256,7.70137 -0.26617,11.55897 -0.44856,3.85764 -1.55446,8.31025 -3.05873,13.85724 -1.50427,5.54696 -3.38903,12.13811 -5.07394,17.47363 -1.68491,5.33554 -3.3038,9.64985 -3.30378,14.30085 0,4.65099 1.64141,9.05273 3.34603,12.36168 1.70459,3.30895 3.26934,5.23771 3.99662,7.90453 0.72733,2.66686 0.7739,6.70808 0.6802,10.92525 -0.0937,4.21712 -0.2859,8.6109 -0.093,13.43477 0.19294,4.8238 0.77276,10.01474 1.82088,16.30338 1.04808,6.28866 2.57521,13.74362 4.98099,21.15343 2.4058,7.40976 5.64134,14.63616 8.17915,20.55771 2.53782,5.92154 4.42141,10.64632 6.30335,14.21213 1.88197,3.56578 3.36807,5.26051 4.52895,10.35067 1.16093,5.09015 1.9285,13.63174 1.2759,25.28526 -0.65263,11.65352 -2.72613,26.55161 -3.86567,38.13697 -1.13955,11.58542 -1.3357,19.78133 -1.97297,25.06133 -0.63724,5.28004 -1.40105,7.29041 -5.45418,11.3435 -4.0531,4.05312 -11.40563,9.72468 -15.84711,13.58686 -2.22075,1.93109 -3.73832,3.40521 -4.75285,4.90496 -1.01455,1.49977 -1.44771,3.26774 -1.09,4.84158 0.7154,3.14765 3.89208,5.8376 9.0748,6.57798 5.18272,0.74035 12.28141,-0.26799 18.26789,-2.46304 5.98653,-2.19507 10.48048,-5.47506 12.76727,-7.87076 2.28679,-2.3957 2.30493,-4.65335 2.38276,-4.93875 0.0779,-0.2854 0.73729,-1.10568 1.16603,-1.28433 0.21436,-0.0893 1.44771,-0.37571 2.56444,-1.42374 1.00248,-0.94083 1.91332,-2.33641 2.9827,-4.75709 0.39727,-0.0247 0.77886,-0.16418 1.09843,-0.40136 4.34127,-3.20876 8.64268,-6.33266 10.92947,-8.72836 2.28679,-2.3957 2.30496,-4.65337 2.38279,-4.93877 0.0779,-0.2854 0.73728,-1.10568 1.16603,-1.28433 0.21436,-0.0893 1.4477,-0.37571 2.56444,-1.42374 1.11673,-1.04806 2.11923,-2.66282 3.35446,-5.62739 2.47046,-5.92915 5.82615,-17.36561 9.13818,-26.7977 2.96489,-8.44344 5.88386,-15.2916 8.81709,-22.0195 0.62692,1.17732 1.18552,2.39161 1.6392,3.63331 1.65593,4.53202 2.06447,10.02023 4.00932,17.02159 1.94482,7.00133 5.3897,15.25918 9.90284,21.93077 2.41761,3.57382 5.10883,6.63257 7.8285,9.26491 -3.94827,-0.0552 -7.50261,-0.21908 -9.71274,-0.68442 -1.57256,-0.33106 -2.60285,-0.80966 -3.88679,-1.34769 -1.28394,-0.53802 -2.82533,-1.11623 -4.91762,-1.33081 -4.18461,-0.42916 -10.22822,0.37274 -14.99794,1.66458 -4.76972,1.29179 -8.09698,3.03545 -10.05917,5.24292 -0.98109,1.10373 -1.67399,2.51957 -1.61386,4.0431 0.0601,1.52352 0.80214,2.89221 1.88002,4.14029 2.15577,2.49613 6.15045,5.12661 12.46729,6.43008 6.31685,1.30345 14.7215,1.26787 23.59533,0.59993 7.00644,-0.52738 14.27203,-1.46644 21.57168,-2.48838 -3.04707,1.4771 -8.21563,3.08842 -13.23199,4.14448 -5.24897,1.10505 -10.43658,1.66464 -14.98948,1.9434 -4.5529,0.27873 -8.42051,0.20874 -10.54078,-0.39712 -1.06017,-0.3029 -1.91604,-0.78745 -3.13478,-1.35193 -1.21877,-0.56447 -2.77463,-1.1458 -4.86694,-1.36038 -4.18459,-0.42915 -10.22822,0.37274 -14.99794,1.66456 -4.76972,1.29181 -8.09698,3.03547 -10.05917,5.24294 -0.98109,1.10373 -1.67399,2.51958 -1.61386,4.0431 0.0601,1.52352 0.80214,2.89219 1.88002,4.14027 2.15577,2.49613 6.15045,5.12663 12.46729,6.4301 6.31685,1.30346 14.6968,1.26777 22.34059,0.79003 7.64377,-0.47776 14.36723,-1.40475 21.71531,-1.22095 7.34814,0.18364 15.7155,1.51186 24.89657,1.4153 9.18105,-0.0967 18.86464,-1.62406 29.39593,-2.94045 8.67794,-1.08474 18.00501,-2.03154 25.17539,-3.26152 -3.84388,1.62712 -8.3615,2.88971 -13.27844,3.62063 -6.76534,1.00566 -14.4772,1.01401 -22.05753,1.68567 -7.58032,0.67168 -14.83627,2.01314 -22.42084,3.62485 -7.58456,1.61174 -15.64148,3.51531 -22.95739,6.7343 -7.31593,3.21897 -13.80959,7.71169 -18.32705,13.33337 -4.51747,5.62167 -6.82972,12.05604 -9.32829,17.51587 -1.24929,2.72994 -2.58309,5.32821 -3.65442,7.57925 -1.07135,2.25103 -1.94065,3.9892 -2.09548,5.84709 -0.0774,0.92893 0.14752,2.09354 0.97591,2.88129 0.82844,0.78773 1.85627,0.94323 2.71231,0.92521 1.71206,-0.0361 3.43859,-0.65723 5.64007,-1.53782 4.40295,-1.76116 10.26334,-4.66417 16.3583,-5.63582 6.09494,-0.97168 13.07641,-0.0632 22.69122,-0.44785 9.61484,-0.38457 21.70296,-2.11183 34.12346,-6.63711 12.42052,-4.52527 24.99434,-11.77642 35.66549,-19.11284 10.67118,-7.33641 19.56633,-14.82219 25.10358,-23.52351 5.53727,-8.70134 7.47825,-18.27014 7.87076,-25.43312 0.39249,-7.16296 -0.7606,-11.77709 -1.22519,-20.51125 -0.46459,-8.73413 -0.27891,-21.98082 -0.84918,-34.43187 -0.57028,-12.45104 -1.90111,-24.10637 -4.79512,-34.52479 -2.89399,-10.41844 -7.35543,-19.53836 -13.52348,-28.11584 -6.16805,-8.57749 -13.96321,-16.55597 -19.26916,-22.69968 -5.30595,-6.14374 -8.18997,-10.47949 -10.56616,-15.32325 -2.37616,-4.84375 -4.33862,-10.48809 -9.34096,-18.66502 -5.00234,-8.17692 -12.94328,-18.74918 -18.0313,-25.62745 -5.08804,-6.87828 -7.15751,-9.81637 -8.665,-14.33885 -1.50752,-4.52251 -2.56596,-11.40042 -8.00596,-19.21427 -5.43997,-7.81385 -14.94338,-16.4052 -18.6819,-21.79557 -1.86927,-2.69518 -2.39758,-4.53614 -2.63626,-6.36249 -0.23869,-1.8264 -0.0928,-3.7645 -0.51966,-6.21886 -0.85368,-4.90875 -3.83674,-10.50942 -8.33969,-17.21595 -1.34646,-2.00535 -2.8236,-4.0991 -4.32193,-6.23154 0.65857,0.0842 1.33166,0.0922 2.03211,-0.0128 1.19039,-0.17826 2.3214,-0.95252 2.93199,-1.88002 0.6106,-0.9275 0.86952,-1.91416 1.08154,-2.97424 0.42416,-2.12024 0.61159,-5.08788 -0.1817,-9.4508 -0.79324,-4.36294 -2.53736,-10.25099 -5.98648,-15.32324 -3.42794,-5.04111 -8.28239,-8.89594 -12.97427,-12.64896 0.0634,-2.98426 -0.013,-6.00304 -0.57458,-9.11705 -1.1108,-6.16002 -4.05943,-12.204796 -7.32575,-16.856826 -3.26629,-4.652031 -6.88113,-7.870716 -10.61683,-10.42673 -3.73571,-2.556016 -7.16846,-4.281642 -9.78033,-7.904542 -2.61188,-3.622891 -4.71978,-9.737603 -6.42165,-14.748667 -1.70189,-5.011066 -2.86918,-9.021856 -5.69923,-11.466022 -1.41502,-1.222087 -3.04064,-1.768814 -4.6219,-1.871573 z M 189.05654 54.244191 L 184.49794 54.289112 L 183.83974 72.259816 L 186.25185 81.550831 L 187.78505 81.419972 L 194.84169 62.134816 L 191.55458 56.347706 L 189.05654 54.244191 z';
+  const WOLF_ROCK = 'M80 644 L95 612 L116 586 L131 562 L150 546 L176 537 L230 533.5 L300 534.5 L360 536 L398 540 L424 552 L441 571 L458 597 L470 621 L478 644 Z';
+  (() => {   // shared defs, in the outline's own units (it is about 490 tall)
+    const f = el('filter', { id: 'wolf-rim', x: '-10%', y: '-10%', width: '120%', height: '120%', 'color-interpolation-filters': 'sRGB' }, defs);
+    el('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: 9, result: 'h0' }, f);
+    el('feFlood', { 'flood-color': '#8FA8D6', 'flood-opacity': .22 }, f);
+    el('feComposite', { in2: 'h0', operator: 'in', result: 'halo' }, f);   // faint moonlight around the shape
+    el('feOffset', { in: 'SourceAlpha', dx: 5, dy: 4, result: 'sh' }, f);
+    el('feComposite', { in: 'SourceAlpha', in2: 'sh', operator: 'out', result: 'edge' }, f);   // the edges facing the Moon
+    el('feGaussianBlur', { in: 'edge', stdDeviation: 1.6, result: 'eb' }, f);
+    el('feFlood', { 'flood-color': '#E6EEFF', 'flood-opacity': .9 }, f);
+    el('feComposite', { in2: 'eb', operator: 'in' }, f);
+    el('feComposite', { in2: 'SourceAlpha', operator: 'in', result: 'rim' }, f);
+    const m = el('feMerge', {}, f);
+    ['halo', 'SourceGraphic', 'rim'].forEach(k => el('feMergeNode', { in: k }, m));
+    const sh = el('linearGradient', { id: 'wolf-sheen', gradientUnits: 'userSpaceOnUse', x1: 165, y1: 60, x2: 330, y2: 110 }, defs);
+    [[0, .5], [.4, .16], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#3A4A6A', 'stop-opacity': a }, sh));
+    const mist = el('radialGradient', { id: 'wolf-mist' }, defs);
+    [[0, .75], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#E8F0FF', 'stop-opacity': a }, mist));
+    el('rect', { x: 100, y: 0, width: 400, height: 174 }, el('clipPath', { id: 'wolf-head-clip' }, defs));
+    el('rect', { x: 100, y: 156, width: 400, height: 520 }, el('clipPath', { id: 'wolf-body-clip' }, defs));
+  })();
   function buildWolf() {
-    const g = el('g', {}, wolfG);
-    el('path', { class: 'rock-o', d: ROCK }, g); el('path', { class: 'rock', d: ROCK }, g);
-    el('path', { class: 'rock-o', d: 'M-26 -14 L-18 -9 L-20 -3 M14 -16 L20 -10' }, g);
-    const body = el('g', { transform: 'translate(0 -25)' }, g), heads = [];
-    // outline pass under the fill pass, so body and head read as one shape when the head turns
-    el('path', { class: 'wolf-o', d: WOLF }, body);
-    heads.push(el('g', {}, body)); el('path', { class: 'wolf-o', d: WOLF_HEAD }, heads[0]);
-    el('path', { class: 'wolf', d: WOLF }, body);
-    heads.push(el('g', {}, body)); el('path', { class: 'wolf', d: WOLF_HEAD }, heads[1]);
-    el('path', { class: 'wolf-eye', d: 'M1.5 -13.5 l2.6 -1.8' }, heads[1]);
-    const cry = el('g', { transform: 'translate(13.5 -32.5) rotate(-62)' }, heads[1]);   // along the muzzle
-    wolf = { g, heads, arcs: [0, 1, 2].map(() => el('path', { class: 'howl' }, cry)) };
+    const g = el('g', {}, wolfG), lit = el('g', { filter: 'url(#wolf-rim)' }, g);
+    const shape = parent => ['wolf-fill', 'wolf-sheen'].forEach(c => el('path', { class: c, d: WOLF_D, 'fill-rule': 'evenodd' }, parent));
+    el('path', { class: 'wolf-rock', d: WOLF_ROCK }, lit);
+    el('circle', { class: 'wolf-fill', cx: 222, cy: 165, r: 46 }, lit);   // neck joint, hides the seam when the head dips
+    shape(el('g', { 'clip-path': 'url(#wolf-body-clip)' }, lit));
+    const head = el('g', {}, lit);
+    shape(el('g', { 'clip-path': 'url(#wolf-head-clip)' }, head));
+    const air = el('g', {}, g);   // breath and howl, outside the rim light
+    wolf = { g, head, air, mist: [0, 1, 2, 3].map(() => el('circle', { class: 'wolf-mist', r: 10 }, air)),
+      arcs: [0, 1, 2].map(() => el('path', { class: 'howl', 'vector-effect': 'non-scaling-stroke' }, air)) };
   }
   function buildSky() {
     while (skyLayer.firstChild) skyLayer.removeChild(skyLayer.firstChild);
@@ -862,6 +945,7 @@
     const k = WX.kind, wet = k === 'rain' || k === 'thunder', ph = moonPhase();
     skyLayer.classList.toggle('night', !WX.day);
     if (!WX.day && !wet) starField(k === 'cloudy');   // stars on every dry night, faint when overcast
+    glow.on = still || WX.day || wet ? 0 : k === 'cloudy' ? .5 : 1;   // and starlight over the header video
     if (!WX.day && !wet && k !== 'cloudy' && Math.cos(2 * Math.PI * ph) <= -.96) buildWolf();   // full moon in view (98%+ lit): about 2-3 nights a month
     if (!wet && k !== 'cloudy') {
       if (WX.day) {
@@ -910,6 +994,7 @@
   const RAINS = { drizzle: { per: 9, len: 4.5, v: 150, vr: 50, slant: .05 }, rain: { per: 8, len: 10, v: 300, vr: 90, slant: .14 }, heavy: { per: 4.5, len: 17, v: 470, vr: 110, slant: .2 } };
 
   function wxFrame(t) {
+    glowFrame(t);
     const k = WX.kind, wet = k === 'rain' || k === 'thunder';
     const winter = WX.season === 'winter' && !wet, autumn = WX.season === 'autumn' && !wet;
     const windOn = WX.windy || winter;
@@ -943,18 +1028,26 @@
         place(meteor, x0 + Math.cos(ang * R0) * L * e, y0 + Math.sin(ang * R0) * L * e, ` rotate(${f1(ang)}) scale(${f1(.35 + .65 * fade)} 1)`);
       }
     }
-    if (wolf) {   // 7 s cycle: lift the head, howl, lower it, rest
-      place(wolf.g, W - (sm ? 36 : 72), FLOOR + OFF, sm ? ' scale(-.68 .68)' : ' scale(-.9 .9)');
-      const c = still ? 2 : t % 7, howl = c >= .8 && c < 4.3;
-      const up = c < .8 ? ease(c / .8) : howl ? 1 : c < 5.2 ? 1 - ease((c - 4.3) / .9) : 0;
-      const ang = 40 * (1 - up) + (howl && !still ? Math.sin(t * 9) * 1.2 : 0);
-      wolf.heads.forEach(h => place(h, 4, -53, ` rotate(${f1(ang)})`));
-      wolf.arcs.forEach((a, j) => {   // sound rings travel out from the muzzle and fade
+    if (wolf) {   // 8 s cycle: lift the head, howl, lower it, rest
+      place(wolf.g, W - (sm ? 44 : 84), FLOOR + OFF, ` scale(${sm ? .17 : .215}) translate(-280 -644)`);
+      const c = still ? 2.5 : t % 8, howl = c >= 1 && c < 4.8;
+      const up = c < 1 ? ease(c) : howl ? 1 : c < 6 ? 1 - ease((c - 4.8) / 1.2) : 0;
+      const rot = `rotate(${f1(-22 * (1 - up) + (howl && !still ? Math.sin(t * 8) * .7 : 0))} 222 165)`;
+      wolf.head.setAttribute('transform', rot); wolf.air.setAttribute('transform', rot);
+      const h = still ? 1.2 : c - 1;   // seconds into the howl
+      wolf.mist.forEach((m, j) => {   // breath clouds in the cold air, drifting up from the muzzle
+        const age = (h + j * .9) % 3.6, on = howl && h > j * .9;
+        m.style.display = on ? '' : 'none';
+        if (!on) return;
+        m.setAttribute('cx', f1(192 - age * 16)); m.setAttribute('cy', f1(44 - age * 30)); m.setAttribute('r', f1(7 + age * 10));
+        m.setAttribute('opacity', f1(Math.min(1, age * 3) * (1 - age / 3.6)));
+      });
+      wolf.arcs.forEach((a, j) => {   // faint sound waves rising from the muzzle
+        const u = 12 + (h * 40 + j * 32) % 96, r = 9 + u * .32;
         a.style.display = howl ? '' : 'none';
         if (!howl) return;
-        const u = 3 + ((c - .8) * 12 + j * 6) % 18, r = 1.6 + u * .3;
-        a.setAttribute('opacity', f1(clamp(1 - u / 21, 0, 1)));
-        a.setAttribute('d', `M${f1(u)} ${f1(-r)}Q${f1(u + r * .7)} 0 ${f1(u)} ${f1(r)}`);
+        a.setAttribute('d', `M${f1(194 - r)} ${f1(46 - u)}Q194 ${f1(46 - u - r * .75)} ${f1(194 + r)} ${f1(46 - u)}`);
+        a.setAttribute('opacity', f1(.55 * (1 - u / 110)));
       });
     }
     const drift = (WX.windy ? 3 : 1) * (k === 'thunder' ? 1.5 : 1) * (winter ? 1.4 : 1), margin = 110, span = W + margin * 2;
