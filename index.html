@@ -61,8 +61,18 @@
       "@type": "ScholarlyArticle",
       "headline": "FaceAnchor: A Session-Anchored, Proxy-Resistant Face Recognition Attendance System with Calibrated LBPH Thresholds",
       "author": [{ "@id": "https://sayyanshaikh.com/#me" }, { "@type": "Person", "name": "Rizawan N. Shaikh" }],
-      "datePublished": "2026",
-      "isPartOf": { "@type": "Periodical", "name": "International Journal of Innovative Research in Technology", "issn": "2349-6002" }
+      "datePublished": "2026-11-21",
+      "pagination": "5896-5902",
+      "url": "https://ijirt.org/article?manuscript=211422",
+      "isPartOf": {
+        "@type": "PublicationIssue",
+        "issueNumber": "6",
+        "isPartOf": {
+          "@type": "PublicationVolume",
+          "volumeNumber": "13",
+          "isPartOf": { "@type": "Periodical", "name": "International Journal of Innovative Research in Technology", "issn": "2349-6002" }
+        }
+      }
     },
     {
       "@type": "ScholarlyArticle",
@@ -337,12 +347,6 @@
   .project h4 { font-family: var(--serif); font-weight: 600; font-size: 1.25rem; margin: 0 0 8px; color: #fff; }
   .project p { margin: 0 0 8px; }
 
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; vertical-align: top; padding: 12px 16px 12px 0; border-top: 1px solid var(--rule); }
-  thead th { border-top: 2px solid var(--gold); color: var(--muted); font-weight: 400; font-size: .95rem; }
-  tbody th { width: 38%; color: #fff; }
-  tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: .875rem; }
-
   .contact .email { font-family: var(--serif); font-weight: 600; font-size: clamp(1.6rem, 5vw, 3rem); line-height: 1.15; display: inline-block; margin: 0 0 24px; word-break: break-word; color: var(--gold); text-decoration-color: rgba(242,177,61,.45); }
   .contact ul { list-style: none; margin: 0; padding: 0; max-width: 34em; }
   .contact li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
@@ -406,13 +410,6 @@
   .wa-form input:focus { outline: 2px solid #075E54; }
   .wa-form button { border: 0; border-radius: 999px; background: #128C7E; color: #fff; font: 700 .95rem var(--sans); padding: 0 16px; cursor: pointer; }
 
-  details.courses { border-top: 2px solid var(--gold); }
-  details.courses summary { cursor: pointer; padding: 14px 0; font-weight: 700; color: var(--link); list-style: none; }
-  details.courses summary::-webkit-details-marker { display: none; }
-  details.courses summary::before { content: "+"; display: inline-block; width: 1.4em; color: var(--gold); font-weight: 700; }
-  details.courses[open] summary::before { content: "–"; }
-  details.courses[open] summary { color: var(--text); }
-  details.courses table thead th { border-top: 1px solid var(--rule); }
   /* floating buttons tuck away while scrolling down on phones */
   .wa-fab, .music { transition: transform .3s ease, opacity .3s ease; }
   .fab-away { transform: translateY(140%); opacity: 0; pointer-events: none; }
@@ -560,7 +557,7 @@
 
     <h3 data-reveal>Papers</h3>
     <ul class="pubs">
-      <li data-reveal><span class="pt">FaceAnchor: A Session-Anchored, Proxy-Resistant Face Recognition Attendance System with Calibrated LBPH Thresholds</span><span class="pa">Sayyan Shaikh, Rizawan N. Shaikh</span><span class="pv">International Journal of Innovative Research in Technology (IJIRT), ISSN 2349-6002, 2026. Accepted and paid; IJIRT has not put it online yet.</span></li>
+      <li data-reveal><span class="pt">FaceAnchor: A Session-Anchored, Proxy-Resistant Face Recognition Attendance System with Calibrated LBPH Thresholds</span><span class="pa">Sayyan Shaikh, Rizawan N. Shaikh</span><span class="pv">International Journal of Innovative Research in Technology (IJIRT), vol. 13, issue 6, pp. 5896–5902, November 2026. ISSN 2349-6002. <a href="https://ijirt.org/article?manuscript=211422">Read the paper</a></span></li>
       <li data-reveal><span class="pt">NeuroStress AI: An Advanced Electroencephalography-Based Clinical Decision Support System for Real-Time Stress Detection and Risk Stratification</span><span class="pa">Sayyan Shaikh, Rizawan N. Shaikh, Prasanna Bammigatti, Manjunatha Badiger</span><span class="pv">CISCom 2026, Malta, October 2026. To appear in Springer Communications in Computer and Information Science (CCIS).</span></li>
       <li data-reveal><span class="pt">Adaptive Face Recognition and Emotion Analysis Framework (AFREAF): A Real-Time Multi-Modal Deep Learning System for Comprehensive Facial Attribute Detection</span><span class="pa">Sayyan Shaikh, Prasanna Bammigatti, Rizawan N. Shaikh</span><span class="pv">Proceedings of ICICCS-2026 (poster papers), DMPedia Lecture Notes in Computer Science &amp; Engineering, vol. 1, issue 2, pp. 241–248, 2026. DOI: <a href="https://doi.org/10.65890/dmp-lncse.ICICCS26.206">10.65890/dmp-lncse.ICICCS26.206</a></span></li>
       <li data-reveal><span class="pt">OCR Based Mapless Navigation Method of Robot</span><span class="pa">S. N. Shaikh, N. V. Londhe</span><span class="pv">International Journal of Inventive Engineering and Sciences (IJIES), vol. 1, no. 8, pp. 6–12, 2013. <a href="https://www.ijies.org/portfolio-item/h0246071813/">Read the paper</a></span></li>
@@ -570,25 +567,8 @@
     <div class="projects">
       <article class="project" data-reveal><h4>NeuroStress AI</h4><p>Reads EEG brain signals and grades stress with an ensemble of machine learning models, shown in a Flask web app.</p><p class="muted">Python, scikit-learn, Flask. Code is private until the paper is out.</p></article>
       <article class="project" data-reveal><h4>Driver drowsiness detection</h4><p>Tracks 68 facial landmarks from a webcam and speaks an alert for closed eyes, yawning or nodding. Runs at 12–20 frames per second on a laptop.</p><p><a href="https://github.com/SayyanShaikh/drowsiness-detection">Code on GitHub</a></p></article>
-      <article class="project" data-reveal><h4>FaceAnchor</h4><p>Face-recognition attendance that ties each check-in to a class session, with calibrated LBPH match thresholds.</p><p class="muted">Published in IJIRT, 2026. Link coming when the journal puts it online.</p></article>
+      <article class="project" data-reveal><h4>FaceAnchor</h4><p>Face-recognition attendance that ties each check-in to a class session, with calibrated LBPH match thresholds.</p><p><a href="https://ijirt.org/article?manuscript=211422">Paper in IJIRT, November 2026</a></p></article>
     </div>
-
-    <h3 data-reveal>Course material I have written</h3>
-    <details class="courses">
-      <summary>Show all 7 courses</summary>
-    <table>
-      <thead><tr><th scope="col">Course</th><th scope="col">What I wrote</th></tr></thead>
-      <tbody>
-        <tr data-reveal><th scope="row">Artificial Intelligence &amp; Machine Learning<small>20CS51I</small></th><td>59 pages of study notes and a 55-page lab manual with 26 experiments</td></tr>
-        <tr data-reveal><th scope="row">Thinking Programming with Python<small>25CS21I</small></th><td>57 pages of illustrated notes and a 32-page lab manual</td></tr>
-        <tr data-reveal><th scope="row">Data Structures with Python<small>25CS33I</small></th><td>Study notes and a lab manual with 23 tested programs</td></tr>
-        <tr data-reveal><th scope="row">Database Concepts and Technologies<small>25CS31I</small></th><td>A 13-week MySQL and MongoDB lab manual, solutions manual and question bank</td></tr>
-        <tr data-reveal><th scope="row">Computer Networks<small>25CS32I</small></th><td>A 54-page question bank and a fully solved model paper</td></tr>
-        <tr data-reveal><th scope="row">System and Network Administration<small>25CS34I</small></th><td>53 pages of study notes and a 34-page lab manual</td></tr>
-        <tr data-reveal><th scope="row">Engineering Mathematics<small>25SC11I, 25SC21I</small></th><td>A 133-page solutions manual with all 294 answers checked in SymPy</td></tr>
-      </tbody>
-    </table>
-    </details>
   </section>
 
   <section class="panel contact" id="contact" role="tabpanel" aria-labelledby="t-contact">
