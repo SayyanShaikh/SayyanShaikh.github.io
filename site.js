@@ -161,7 +161,7 @@
   const FLOOR = 126, H = 130;
   let W = stage.clientWidth || 1200;
   const mkG = tr => { const g = document.createElementNS(NS, 'g'); if (tr) g.setAttribute('transform', tr); stage.appendChild(g); return g; };
-  const skyG = mkG(), world = mkG('translate(0 40)'), fxG = mkG();
+  const skyG = mkG(), world = mkG('translate(0 40)'), wolfG = mkG(), fxG = mkG();   // wolfG: full-moon wolf, in front of every scene
   let OFF = 40;   // sky height above the scene; grows with the stage
   let RAIN = false;
   const MEN = [];
@@ -715,6 +715,20 @@
     const { m } = istNow();
     return (m === 12 || m <= 2) ? 'winter' : (m === 10 || m === 11) ? 'autumn' : (m >= 6 && m <= 9) ? 'monsoon' : 'summer';
   }
+  // where the Moon is in its 29.53-day cycle: 0 new, .25 first quarter, .5 full, .75 last quarter
+  // (counted from the new moon of 6 Jan 2000, 18:14 UTC; within about half a day of the true phase)
+  function moonPhase() {
+    const o = qs.get('moon'), named = { new: 0, crescent: .12, first: .25, gibbous: .38, full: .5, waning: .62, last: .75, old: .88 };
+    if (Object.prototype.hasOwnProperty.call(named, o)) return named[o];
+    if (o !== null && o !== '' && isFinite(o)) return ((+o % 1) + 1) % 1;   // preview any phase, e.g. ?moon=0.3
+    return (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1 + 1) % 1;
+  }
+  // lit part of a moon of radius R: the lit-side half disc, closed by the elliptical terminator
+  // (lit on the right while waxing, on the left while waning, as seen from India)
+  function moonLit(R, ph) {
+    const k = Math.cos(2 * Math.PI * ph), waxing = ph < .5;
+    return `M0 ${-R}A${R} ${R} 0 0 ${waxing ? 1 : 0} 0 ${R}A${f1(R * Math.abs(k))} ${R} 0 0 ${(k > 0) === waxing ? 0 : 1} 0 ${-R}Z`;
+  }
   const WX = { kind: 'sunny', rain: 'rain', day: true, windy: false, text: '', season: seasonNow() };
   const DESC = { 0: 'clear sky', 1: 'mainly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 56: 'freezing drizzle', 57: 'freezing drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 66: 'freezing rain', 67: 'freezing rain', 71: 'light snow', 73: 'snow', 75: 'heavy snow', 77: 'snow grains', 80: 'rain showers', 81: 'rain showers', 82: 'heavy showers', 85: 'snow showers', 86: 'snow showers', 95: 'thunderstorm', 96: 'thunderstorm with hail', 99: 'thunderstorm with hail' };
   function kindOf(c) {
@@ -730,7 +744,7 @@
   // sky layer (behind the scene) and effects layer (in front)
   const skyLayer = el('g', {}, skyG), wxBack = el('rect', { class: 'wx-back', rx: 9, height: 19 }, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
   let wxKey = '';
-  let sun = null, rays = [], moon = null, stars = [], clouds = [];
+  let sun = null, rays = [], moon = null, stars = [], clouds = [], meteor = null, starKey = '', wolf = null;
   // 2D cartoon clouds: puffs (x, y, r) along the top and a flat bottom at B
   const SHAPES = [
     { c: [[-20, 0, 9], [-7, -7, 12.5], [9, -5, 11], [21, 0, 8]], B: 8 },                                 // classic
@@ -782,24 +796,80 @@
     el('path', { class: 'cl-o', d: sh.d, 'vector-effect': 'non-scaling-stroke' }, g);
     return { g, s };
   }
+  // night sky: glittering stars (twinkles, quick glints and spinning sparkles), now and then a shooting star
+  const SPARK = 'M0 -5 L.8 -.8 L5 0 L.8 .8 L0 5 L-.8 .8 L-5 0 L-.8 -.8 Z';
+  gradH('meteor-grad', [[0, '#FFFFFF', .95], [1, '#BFD8FF', 0]]);
+  function starField(faint) {
+    for (let i = 0; i < 110; i++) {
+      const tint = hash(i, 6.2), fill = tint < .14 ? '#FFE6BF' : tint < .28 ? '#D2E4FF' : '#FFFFFF';
+      const kind = i % 7 === 3 ? 'spark' : hash(i, 9.1) < .25 ? 'glint' : '';
+      const e = el('g', { fill, 'fill-opacity': f1((.7 + .3 * hash(i, 4.4)) * (faint ? .45 : 1)) }, skyLayer);   // placed each resize
+      let s;
+      if (kind === 'spark') {
+        s = el('g', { class: 'star spark' }, e);
+        el('circle', { r: 4.2, 'fill-opacity': faint ? .07 : .16 }, s);
+        el('path', { d: SPARK }, s);
+        el('circle', { r: 1.1 }, s);
+      } else s = el('circle', { class: kind ? 'star ' + kind : 'star', r: f1(.65 + .85 * hash(i, 5.1) ** 2) }, e);
+      s.style.animationDuration = f1((kind === 'spark' ? 2.4 : kind === 'glint' ? 3.2 : 2.2) + 3.3 * hash(i, 7.7)) + 's';
+      s.style.animationDelay = '-' + f1(hash(i, 8.8) * 7) + 's';   // start out of step with each other
+      stars.push({ e, fx: hash(i, 2.2), fy: hash(i, 3.3) ** 1.5 });   // more stars high up, fewer near the horizon
+    }
+    if (faint) return;   // no shooting stars through cloud cover
+    meteor = el('g', { style: 'display:none' }, skyLayer);
+    el('path', { d: 'M0 0 L-64 -1.1 L-64 1.1 Z', fill: 'url(#meteor-grad)' }, meteor);
+    el('circle', { class: 'meteor-head', r: 1.3 }, meteor);
+  }
+
+  // the Moon, drawn in its real phase, with its dark seas showing on the lit part
+  const MOON_R = 16, moonClip = el('path', {}, el('clipPath', { id: 'moon-lit' }, defs));
+  const MARIA = [[-5, -6, 4.2], [3, -6, 2.8], [5.5, .5, 3.4], [10.5, -2.5, 1.8], [-8.5, 1.5, 4.6], [-2, 7, 2.6], [8, 5, 2]];
+  function buildMoon(ph) {
+    const lit = (1 - Math.cos(2 * Math.PI * ph)) / 2, d = moonLit(MOON_R, ph);
+    moon = el('g', {}, skyLayer);
+    el('circle', { class: 'moon-glow', r: f1(MOON_R * 2), 'fill-opacity': f1(.07 * lit) }, moon);
+    el('circle', { class: 'moon-glow', r: f1(MOON_R * 1.4), 'fill-opacity': f1(.04 + .12 * lit) }, moon);
+    el('circle', { class: 'moon-dark', r: MOON_R }, moon);   // the unlit part still hides the stars behind it
+    el('path', { class: 'moon', d }, moon);
+    moonClip.setAttribute('d', d);
+    const seas = el('g', { 'clip-path': 'url(#moon-lit)' }, moon);
+    MARIA.forEach(([cx, cy, r]) => el('circle', { class: 'moon-mare', cx, cy, r }, seas));
+    el('circle', { class: 'moon-mare crater', cx: -2.5, cy: 11.5, r: 1.1 }, seas);
+  }
+
+  // full-moon nights: a wolf on a crag howls at the Moon (drawn facing right, flipped to face it)
+  const ROCK = 'M-46 0 L-44 -8 L-38 -14 L-30 -18 L-26 -23 L-14 -25 L-2 -26 L10 -25 L20 -23 L26 -17 L32 -12 L36 -5 L38 0 Z';
+  const WOLF = 'M-14 0 C-22 0 -32 1 -40 -2 L-43 -5 L-38 -6 L-40 -9 L-34 -9 L-35 -12 L-28 -11 C-25 -11 -22 -12 -20 -14 C-24 -22 -20 -32 -12 -36 C-8 -38 -6 -42 -5 -46 L-7.5 -48 L-4.5 -49.5 L-6.5 -52.5 L-2 -53 L1 -56 L10 -51 L13 -47 L11.5 -44 L15 -41 L13 -38 L15.5 -34 C15.5 -29 14.5 -24 14.5 -20 L14.5 -2.5 Q14.5 0 19 0 L9.5 0 L9.5 -15 Q8 -18 5.5 -15 C3 -12 1 -8 1 -4 Q1 0 6 0 Z';
+  const WOLF_HEAD = 'M-5 3 C-8 -3 -7 -9 -4 -12 L-7.5 -21 L-2.5 -16 L-1.5 -23.5 L2.5 -17.5 C5 -20 8 -24 11 -29 Q13.5 -33.5 14 -31.5 L11.5 -28 L9 -26.5 L12 -25.5 Q12 -24 11 -23.5 C10 -20 10 -18 10.5 -17 L8.5 -15 L10 -12 L8 -9 L7 2 Z';
+  function buildWolf() {
+    const g = el('g', {}, wolfG);
+    el('path', { class: 'rock-o', d: ROCK }, g); el('path', { class: 'rock', d: ROCK }, g);
+    el('path', { class: 'rock-o', d: 'M-26 -14 L-18 -9 L-20 -3 M14 -16 L20 -10' }, g);
+    const body = el('g', { transform: 'translate(0 -25)' }, g), heads = [];
+    // outline pass under the fill pass, so body and head read as one shape when the head turns
+    el('path', { class: 'wolf-o', d: WOLF }, body);
+    heads.push(el('g', {}, body)); el('path', { class: 'wolf-o', d: WOLF_HEAD }, heads[0]);
+    el('path', { class: 'wolf', d: WOLF }, body);
+    heads.push(el('g', {}, body)); el('path', { class: 'wolf', d: WOLF_HEAD }, heads[1]);
+    el('path', { class: 'wolf-eye', d: 'M1.5 -13.5 l2.6 -1.8' }, heads[1]);
+    const cry = el('g', { transform: 'translate(13.5 -32.5) rotate(-62)' }, heads[1]);   // along the muzzle
+    wolf = { g, heads, arcs: [0, 1, 2].map(() => el('path', { class: 'howl' }, cry)) };
+  }
   function buildSky() {
     while (skyLayer.firstChild) skyLayer.removeChild(skyLayer.firstChild);
-    sun = moon = null; rays = []; stars = []; clouds = [];
-    const k = WX.kind, wet = k === 'rain' || k === 'thunder';
+    while (wolfG.firstChild) wolfG.removeChild(wolfG.firstChild);
+    sun = moon = meteor = wolf = null; rays = []; stars = []; clouds = []; starKey = '';
+    const k = WX.kind, wet = k === 'rain' || k === 'thunder', ph = moonPhase();
     skyLayer.classList.toggle('night', !WX.day);
+    if (!WX.day && !wet) starField(k === 'cloudy');   // stars on every dry night, faint when overcast
+    if (!WX.day && !wet && k !== 'cloudy' && Math.cos(2 * Math.PI * ph) <= -.96) buildWolf();   // full moon in view (98%+ lit): about 2-3 nights a month
     if (!wet && k !== 'cloudy') {
       if (WX.day) {
         sun = el('g', {}, skyLayer);
         el('circle', { class: 'sun-glow', r: 20 }, sun);
         for (let i = 0; i < 10; i++) rays.push(el('line', { class: 'sun-ray', x1: 0, y1: -15, x2: 0, y2: -21, transform: `rotate(${i * 36})` }, sun));
         el('circle', { class: 'sun', r: 11 }, sun);
-      } else {
-        moon = el('g', {}, skyLayer);
-        el('circle', { class: 'moon-glow', r: 17 }, moon);
-        el('circle', { class: 'moon', r: 11 }, moon);
-        el('circle', { class: 'moon-bite', cx: 5, cy: -4, r: 9.5 }, moon);
-        for (let i = 0; i < 9; i++) stars.push({ e: el('circle', { class: 'star', r: i % 3 ? .9 : 1.3 }, skyLayer), fx: (i * 0.137 + .05) % 1, y: 6 + (i * 7) % 26, ph: i });
-      }
+      } else buildMoon(ph);
     }
     const phone = W < 640, small = phone ? .9 : 1.4;
     let farKept = 0;
@@ -852,8 +922,41 @@
       wxBack.setAttribute('x', lx - 8); wxBack.setAttribute('y', 1.5); wxBack.setAttribute('width', f1(w + 16));
     }
     if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
-    if (moon) place(moon, W - (W < 640 ? 42 : 120), 22);
-    stars.forEach(s => { s.e.setAttribute('cx', (s.fx * W).toFixed(1)); s.e.setAttribute('cy', s.y); s.e.style.opacity = String(.35 + .65 * Math.abs(Math.sin(t * 1.3 + s.ph))); });
+    const sm = W < 640, mx = W - (sm ? 44 : 120), my = sm ? 24 : 30;
+    if (moon) place(moon, mx, my, sm ? ' scale(.8)' : '');
+    if (stars.length && starKey !== W + ',' + OFF) {   // re-place stars only when the stage changes size
+      starKey = W + ',' + OFF;
+      const n = Math.round(clamp(W / (sm ? 8 : 12), 40, 110)), skyH = OFF + 50;
+      stars.forEach((s, i) => {
+        const x = s.fx * W, y = 4 + s.fy * skyH, show = i < n && !(moon && Math.hypot(x - mx, y - my) < (sm ? 26 : 32));
+        s.e.style.display = show ? '' : 'none';
+        if (show) place(s.e, x, y);
+      });
+    }
+    if (meteor) {   // a 1.1 s streak in most 8 s windows, from a random spot, heading down-left or down-right
+      const P = 8, cyc = Math.floor(t / P), p = (t - cyc * P) / 1.1, on = !still && p < 1 && hash(cyc, 9.7) < .7;
+      meteor.style.display = on ? '' : 'none';
+      if (on) {
+        const a = 16 + hash(cyc, 3.9) * 16, ang = hash(cyc, 4.9) < .5 ? a : 180 - a, L = W < 640 ? 110 : 170, e = 1 - (1 - p) * (1 - p);
+        const x0 = (.12 + hash(cyc, 1.9) * .76) * W, y0 = 5 + hash(cyc, 2.9) * 18, fade = Math.sin(Math.PI * p);
+        meteor.setAttribute('opacity', f1(fade));
+        place(meteor, x0 + Math.cos(ang * R0) * L * e, y0 + Math.sin(ang * R0) * L * e, ` rotate(${f1(ang)}) scale(${f1(.35 + .65 * fade)} 1)`);
+      }
+    }
+    if (wolf) {   // 7 s cycle: lift the head, howl, lower it, rest
+      place(wolf.g, W - (sm ? 36 : 72), FLOOR + OFF, sm ? ' scale(-.68 .68)' : ' scale(-.9 .9)');
+      const c = still ? 2 : t % 7, howl = c >= .8 && c < 4.3;
+      const up = c < .8 ? ease(c / .8) : howl ? 1 : c < 5.2 ? 1 - ease((c - 4.3) / .9) : 0;
+      const ang = 40 * (1 - up) + (howl && !still ? Math.sin(t * 9) * 1.2 : 0);
+      wolf.heads.forEach(h => place(h, 4, -53, ` rotate(${f1(ang)})`));
+      wolf.arcs.forEach((a, j) => {   // sound rings travel out from the muzzle and fade
+        a.style.display = howl ? '' : 'none';
+        if (!howl) return;
+        const u = 3 + ((c - .8) * 12 + j * 6) % 18, r = 1.6 + u * .3;
+        a.setAttribute('opacity', f1(clamp(1 - u / 21, 0, 1)));
+        a.setAttribute('d', `M${f1(u)} ${f1(-r)}Q${f1(u + r * .7)} 0 ${f1(u)} ${f1(r)}`);
+      });
+    }
     const drift = (WX.windy ? 3 : 1) * (k === 'thunder' ? 1.5 : 1) * (winter ? 1.4 : 1), margin = 110, span = W + margin * 2;
     clouds.forEach(c => {
       c.x = ((c.fx * span - t * c.v * drift) % span + span) % span - margin;
