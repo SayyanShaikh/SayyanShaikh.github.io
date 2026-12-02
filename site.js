@@ -916,20 +916,26 @@
     el('circle', { class: 'meteor-head', r: 1.3 }, meteor);
   }
 
-  // the Moon, drawn in its real phase, with its dark seas showing on the lit part
-  const MOON_R = 16, moonClip = el('path', {}, el('clipPath', { id: 'moon-lit' }, defs));
-  const MARIA = [[-5, -6, 4.2], [3, -6, 2.8], [5.5, .5, 3.4], [10.5, -2.5, 1.8], [-8.5, 1.5, 4.6], [-2, 7, 2.6], [8, 5, 2]];
+  // the Moon: a real map of its near side (NASA LRO, public domain, from NASA's Scientific Visualization Studio
+  // CGI Moon Kit), shown in its real phase with a soft edge between light and shadow, and the dark part faintly
+  // lit by sunlight reflected off the Earth, as you see on a thin crescent
+  const MOON_R = 16;
+  (() => {
+    const f = el('filter', { id: 'moon-soft', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs); el('feGaussianBlur', { stdDeviation: .6 }, f);
+    const g = el('radialGradient', { id: 'moon-halo' }, defs);
+    [[.36, .9], [.5, .32], [.72, .08], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#E9EDF5', 'stop-opacity': a }, g));
+  })();
+  const moonMask = el('path', { fill: '#fff', filter: 'url(#moon-soft)' },
+    el('mask', { id: 'moon-lit', maskUnits: 'userSpaceOnUse', x: -20, y: -20, width: 40, height: 40 }, defs));
   function buildMoon(ph) {
-    const lit = (1 - Math.cos(2 * Math.PI * ph)) / 2, d = moonLit(MOON_R, ph);
+    const lit = (1 - Math.cos(2 * Math.PI * ph)) / 2;
     moon = el('g', {}, skyLayer);
-    el('circle', { class: 'moon-glow', r: f1(MOON_R * 2), 'fill-opacity': f1(.07 * lit) }, moon);
-    el('circle', { class: 'moon-glow', r: f1(MOON_R * 1.4), 'fill-opacity': f1(.04 + .12 * lit) }, moon);
+    el('circle', { r: f1(MOON_R * 2.6), fill: 'url(#moon-halo)', opacity: f1(.05 + .3 * lit) }, moon);   // soft glow, brighter as more is lit
     el('circle', { class: 'moon-dark', r: MOON_R }, moon);   // the unlit part still hides the stars behind it
-    el('path', { class: 'moon', d }, moon);
-    moonClip.setAttribute('d', d);
-    const seas = el('g', { 'clip-path': 'url(#moon-lit)' }, moon);
-    MARIA.forEach(([cx, cy, r]) => el('circle', { class: 'moon-mare', cx, cy, r }, seas));
-    el('circle', { class: 'moon-mare crater', cx: -2.5, cy: 11.5, r: 1.1 }, seas);
+    const face = extra => el('image', Object.assign({ href: 'moon.webp', x: -MOON_R, y: -MOON_R, width: 2 * MOON_R, height: 2 * MOON_R }, extra), moon);
+    face({ opacity: .09 });   // earthshine
+    face({ mask: 'url(#moon-lit)' });   // sunlit part
+    moonMask.setAttribute('d', moonLit(MOON_R, ph));
   }
 
   // Night hilltop, from Sayyan's own photograph: on a rocky summit, figures take turns under the Moon --
@@ -1010,9 +1016,6 @@
   const rainBack = el('path', { class: 'rain rain-back' }, fxG), rainFront = el('path', { class: 'rain' }, fxG), splash = el('path', { class: 'splash' }, fxG);
   const bolt = el('path', { class: 'bolt' }, fxG);
   const flash = el('rect', { class: 'flash', x: 0, y: 0, width: '100%', height: '100%', opacity: 0 }, fxG);
-  // wind: thin gusts that draw themselves across the air and fade, like streaks of moving air
-  const GUSTS = ['M0 0 C40 -3 80 3 120 1 S190 -3 230 0', 'M0 0 C50 2 100 -2 150 0 S220 3 270 -1', 'M0 0 C30 -2 70 2 100 0 S160 -2 190 1'];
-  const winds = Array.from({ length: 7 }, (_, i) => ({ e: el('path', { class: 'wind', d: GUSTS[i % 3], pathLength: 100 }, fxG), off: i * 211, v: 340 + (i * 53) % 160, y: 44 + (i * 23) % 120 }));
   const specks = Array.from({ length: 14 }, (_, i) => ({ e: el('circle', { class: 'speck', r: 1 + (i % 3) * .5 }, fxG), off: i * 97, v: 120 + (i * 29) % 70, y: 40 + (i * 37) % 120 }));
   const LEAF = 'M0 -10 L1.4 -7 L3.4 -8 L2.6 -3.4 L6.1 -6.6 L6.7 -4.9 L9.8 -5.4 L8.2 -2.6 L9.4 -1.6 L4.6 1.4 L5.6 3.6 L1.4 2.8 L.5 3.9 L-.5 3.9 L-1.4 2.8 L-5.6 3.6 L-4.6 1.4 L-9.4 -1.6 L-8.2 -2.6 L-9.8 -5.4 L-6.7 -4.9 L-6.1 -6.6 L-2.6 -3.4 L-3.4 -8 L-1.4 -7 Z';
   const LEAF_VEINS = 'M0 3.6 V-8.2 M0 1.6 L7.6 -4 M0 1.6 L-7.6 -4 M0 2.8 L4.2 1.4 M0 2.8 L-4.2 1.4', LEAF_STEM = 'M0 3.8 Q.3 6.5 1.2 8.6';
@@ -1023,6 +1026,15 @@
     el('path', { class: 'leaf-vein', d: LEAF_VEINS }, e);
     el('path', { class: 'leaf-stem', d: LEAF_STEM, stroke: dk }, e);
     return { e, off: i * 151, v: 70 + (i * 23) % 60, y: 46 + (i * 29) % 110, s: .8 + (i % 3) * .2, ph: i * 1.3 };
+  });
+  // wind is shown by what it carries: dry leaves tumbling along on the breeze (and the fine dust above)
+  const dryCols = [['#9C7442', '#6E4F2A'], ['#86663B', '#5A4224'], ['#B08A52', '#7A5E35'], ['#7A5A34', '#4F3A20']];
+  const dryLeaves = Array.from({ length: 7 }, (_, i) => {
+    const [c, dk] = dryCols[i % 4], e = el('g', { class: 'leaf' }, fxG);
+    el('path', { d: LEAF, fill: c, stroke: c }, e);
+    el('path', { class: 'leaf-vein', d: LEAF_VEINS }, e);
+    el('path', { class: 'leaf-stem', d: LEAF_STEM, stroke: dk }, e);
+    return { e, off: i * 173 + 40, v: 90 + (i * 37) % 70, y: 50 + (i * 31) % 110, s: .5 + (i % 3) * .14, ph: i * 1.7 };
   });
   const drops = Array.from({ length: 320 }, (_, i) => ({ x: hash(i, 1.3), y: hash(i, 2.7), v: hash(i, 4.1), far: hash(i, 5.9) < .33, open: hash(i, 7.3) < .25, k: hash(i, 8.6) }));
   // drizzle: fine slow dots; rain: streaks; heavy: long fast gusting streaks
@@ -1137,16 +1149,16 @@
       const bx = c ? c.x : W * .5, by = c ? c.yy + 9 * c.s : 34;
       bolt.setAttribute('d', `M${f1(bx)} ${f1(by)} l-9 26 h8 l-7 24 l20 -32 h-9 l8 -18 Z`);
     }
-    // wind
-    winds.forEach(w => {
-      w.e.style.display = windOn ? '' : 'none';
-      w.e.classList.toggle('cold', winter && !WX.windy);
-      if (windOn) {
-        const sp = WX.windy ? 1 : .6, run = W + 420, q = (t * w.v * sp + w.off) % run, p = q / run;
-        place(w.e, q - 300, w.y + OFF - 40 + Math.sin(t * 1.1 + w.off) * 3);
-        w.e.style.strokeDashoffset = f1(34 - p * 134);   // a 34% streak runs along the gust, appearing and vanishing
-        w.e.style.opacity = f1(Math.sin(Math.PI * p) * (WX.windy ? 1 : .8));
-      }
+    // wind: dry leaves tumbling along (more and faster when it is really windy); dimmer at night
+    dryLeaves.forEach((l, i) => {
+      const show = windOn && !(cur && cur.noLeaves) && (WX.windy || i < 4);
+      l.e.style.display = show ? '' : 'none';
+      if (!show) return;
+      const sp = WX.windy ? 2.4 : 1.2, x = ((t * l.v * sp + l.off) % (W + 140)) - 70;
+      const y = l.y + OFF - 40 + Math.sin(t * 1.9 + l.ph) * 10 + Math.sin(t * .7 + l.ph * 2) * 6;
+      const flip = .25 + .75 * Math.abs(Math.cos(t * 2.6 + l.ph));   // tumbling: the leaf turns edge-on and back
+      place(l.e, x, y, ` rotate(${f1(((t * 160 + l.off) * (i % 2 ? 1 : -1)) % 360)}) scale(${f1(l.s * flip)} ${l.s})`);
+      l.e.setAttribute('opacity', WX.day ? 1 : .5);
     });
     specks.forEach(s => {
       s.e.style.display = winter ? '' : 'none';
