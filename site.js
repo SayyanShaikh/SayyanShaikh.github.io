@@ -66,6 +66,41 @@
     fetchPic(pi + 1);
   }, 2500);
 
+  /* ---------- Click the round photo: it drops like a ball, bounces along the ground of the night strip ----------
+     and rolls off the right edge of the header. It stays gone until the page is loaded again. */
+  const portrait = document.getElementById('portrait');
+  if (portrait) {
+    portrait.style.cursor = 'pointer';
+    portrait.addEventListener('click', function drop() {
+      portrait.removeEventListener('click', drop);
+      const head = portrait.closest('.monitor'), ground = head && head.querySelector('.stage');
+      const p0 = portrait.getBoundingClientRect(), r = p0.width / 2;
+      const floor = (ground ? ground.getBoundingClientRect().bottom - 4 : p0.bottom) - p0.bottom;   // down to where the scene figures stand
+      const gone = (head ? head.getBoundingClientRect().right : window.innerWidth) - p0.left + 12;   // fully past the right edge
+      portrait.style.position = 'relative'; portrait.style.zIndex = 20;   // in front of the night strip on the way down
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {   // no bouncing: just fade away
+        portrait.style.transition = 'opacity .5s'; portrait.style.opacity = 0; portrait.style.pointerEvents = 'none';
+        return;
+      }
+      const G = 2600, KEEP = .6;   // gravity (px/s^2) and how much of its speed a bounce keeps
+      let x = 0, y = 0, vx = 140, vy = -380, turn = 0, squash = 0, last = performance.now();   // a little hop up first
+      const step = now => {
+        const dt = Math.min(.033, (now - last) / 1000); last = now;
+        vy += G * dt; x += vx * dt; y += vy * dt;
+        if (y >= floor) {
+          y = floor;
+          if (vy > 120) { squash = Math.min(.2, vy / 5000); vy = -vy * KEEP; vx = Math.min(vx * 1.25 + 60, 560); }   // each bounce sends it on to the right
+          else vy = 0;   // done bouncing: roll
+        }
+        turn += vx * dt / r;   // rolling, not sliding
+        squash *= Math.pow(.0008, dt);   // flattens on impact and springs back
+        portrait.style.transform = `translate(${x.toFixed(1)}px, ${(y + r * squash).toFixed(1)}px) scale(${(1 + squash).toFixed(3)}, ${(1 - squash).toFixed(3)}) rotate(${turn.toFixed(3)}rad)`;
+        if (x < gone) requestAnimationFrame(step); else portrait.style.visibility = 'hidden';
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
   /* ---------- Floating buttons hide while scrolling down on phones ---------- */
   const fabs = [document.getElementById('wa-fab'), document.getElementById('music')];
   let lastY = window.scrollY;
