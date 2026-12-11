@@ -153,7 +153,15 @@
   .monitor > *:not(.hero-video):not(.hero-shade):not(.hero-stars) { position: relative; }
   .hero-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .hero h1 .nick-main { letter-spacing: .06em; }
-  .hero h1 .nick { display: inline-block; vertical-align: .9em; margin-left: .35em; font-family: var(--serif); font-style: italic; font-weight: 500; font-size: clamp(1rem, 2.1vw, 1.5rem); letter-spacing: .01em; color: var(--gold); text-shadow: none; }
+  /* "Rebel Moon" on its own line under the name, glowing gold, with a slow shine sweeping across it and a glint at the end */
+  .hero h1 .nick { position: relative; display: block; width: fit-content; margin: .28em 0 0 .06em; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: clamp(1.2rem, 2.4vw, 1.75rem); line-height: 1.25; letter-spacing: .05em; color: var(--gold); text-shadow: 0 0 10px rgba(242,177,61,.55), 0 0 28px rgba(242,177,61,.3); }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero h1 .nick { background: linear-gradient(100deg, #D9922F 0%, #F2B13D 35%, #FFF7DE 50%, #F2B13D 65%, #D9922F 100%) 100% 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: nick-shine 5s ease-in-out infinite, nick-glow 5s ease-in-out infinite; }
+    .hero h1 .nick::after { content: "\2726"; position: absolute; right: -.75em; top: -.3em; font-size: .7em; font-style: normal; color: #FFF7DE; opacity: 0; transform: scale(.2) rotate(0deg); animation: nick-glint 5s ease-in-out infinite; }
+    @keyframes nick-shine { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0 0; } }
+    @keyframes nick-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(242,177,61,.45)) drop-shadow(0 0 14px rgba(242,177,61,.22)); } 50% { filter: drop-shadow(0 0 7px rgba(255,214,120,.8)) drop-shadow(0 0 22px rgba(242,177,61,.45)); } }
+    @keyframes nick-glint { 0%, 46% { opacity: 0; transform: scale(.2) rotate(0deg); } 54% { opacity: 1; transform: scale(1.15) rotate(45deg); } 64%, 100% { opacity: 0; transform: scale(.2) rotate(90deg); } }
+  }
   /* the verse of the day, small, under the title line (ayah.js): Arabic, then Pickthall's English, words playing in one by one */
   @font-face { font-family: "Amiri Quran"; src: url("/fonts/amiri-quran-ayat.woff2") format("woff2"); font-display: swap; unicode-range: U+0600-06FF; }
   .hero .ayah { max-width: 34rem; margin: 22px 0 0; padding-left: 12px; border-left: 2px solid rgba(242,177,61,.55); cursor: default; }
