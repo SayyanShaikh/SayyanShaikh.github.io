@@ -86,8 +86,8 @@
       const shadow = document.createElement('div');
       shadow.style.cssText = `position:absolute;z-index:19;left:${(p0.left - hb.left).toFixed(1)}px;top:${(groundY - hb.top - 7).toFixed(1)}px;width:${(2 * r).toFixed(1)}px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0));pointer-events:none;opacity:0`;
       if (head) head.appendChild(shadow);
-      const G = 1700, KEEP = .62, GRIP = .97, ROLL = 6;   // gravity px/s^2, bounce keeps 62% of the speed, a little lost to the ground each bounce, rolling drag px/s^2
-      let x = 0, y = 0, vx = 230, vy = 0, turn = 0, spin = 0, squash = 0, last = performance.now();   // nudged off to the right, starting from rest
+      const G = 1700, KEEP = .8, GRIP = .99, ROLL = 6;   // gravity px/s^2, a bounce keeps 80% of the speed (a lively ball), a little lost to the ground each bounce, rolling drag px/s^2
+      let x = 0, y = 0, vx = Math.max(90, Math.min(240, gone / 5.2)), vy = 0, turn = 0, spin = 0, squash = 0, last = performance.now();   // nudged off to the right from rest, at a pace that keeps it bouncing most of the way across
       const step = now => {
         let left = Math.min(.05, (now - last) / 1000); last = now;
         while (left > 0) {   // small steps so every bounce lands exactly on the ground
@@ -97,7 +97,7 @@
             if (y >= floor) {
               y = floor;
               if (vy > 70) {
-                squash = Math.min(.07, vy / 16000);   // squashes a little on a hard landing
+                squash = Math.min(.1, vy / 11000);   // squashes a little on a hard landing
                 vy = -vy * KEEP; vx *= GRIP;
                 spin += (vx / r - spin) * .7;   // the ground grips it and sets it spinning
               } else vy = 0;   // too slow to bounce: it rolls
