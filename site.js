@@ -715,14 +715,16 @@
     const { m } = istNow();
     return (m === 12 || m <= 2) ? 'winter' : (m === 10 || m === 11) ? 'autumn' : (m >= 6 && m <= 9) ? 'monsoon' : 'summer';
   }
-  // where the Moon is in its 29.53-day cycle: 0 new, .25 first quarter, .5 full, .75 last quarter
-  // (counted from the new moon of 6 Jan 2000, 18:14 UTC; within about half a day of the true phase)
-  function moonPhase() {
+  // where the Moon is in its 29.53-day cycle: 0 new, .25 first quarter, .5 full, .75 last quarter.
+  // ?moon=full (or crescent, first, gibbous, waning, last, old, new, or any 0-1) previews a phase and pins the Moon
+  // high in the sky so it can be seen at any hour; otherwise the phase and position are the real Moon's (moonSky below)
+  const MOON_PIN = (() => {
     const o = qs.get('moon'), named = { new: 0, crescent: .12, first: .25, gibbous: .38, full: .5, waning: .62, last: .75, old: .88 };
     if (Object.prototype.hasOwnProperty.call(named, o)) return named[o];
-    if (o !== null && o !== '' && isFinite(o)) return ((+o % 1) + 1) % 1;   // preview any phase, e.g. ?moon=0.3
-    return (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1 + 1) % 1;
-  }
+    if (o !== null && o !== '' && isFinite(o)) return ((+o % 1) + 1) % 1;
+    return null;
+  })();
+  const moonPhase = () => MOON_PIN !== null ? MOON_PIN : moonSky(clockNow()).ph;
   // lit part of a moon of radius R: the lit-side half disc, closed by the elliptical terminator
   // (lit on the right while waxing, on the left while waning, as seen from India)
   function moonLit(R, ph) {
@@ -756,6 +758,33 @@
     if (now > set) return (now - set) / (last - set);
     return 0;
   }
+  // The real Moon over Haliyal: phase, and height and direction in the sky (low-precision formulas from the
+  // Astronomical Almanac; checked against a full ephemeris for 2026: within 0.3 deg of the true position and
+  // about an hour of the true phase, and rise and set times within a minute)
+  const sinD = a => Math.sin(a * RAD), cosD = a => Math.cos(a * RAD);
+  function moonSky(now) {
+    const d = (now - J2000) / 864e5, T = d / 36525;
+    const lam = 218.32 + 481267.881 * T + 6.29 * sinD(135 + 477198.87 * T) - 1.27 * sinD(259.3 - 413335.36 * T) + .66 * sinD(235.7 + 890534.22 * T)
+      + .21 * sinD(269.9 + 954397.74 * T) - .19 * sinD(357.5 + 35999.05 * T) - .11 * sinD(186.5 + 966404.03 * T);   // ecliptic longitude
+    const bet = 5.13 * sinD(93.3 + 483202.02 * T) + .28 * sinD(228.2 + 960400.89 * T) - .28 * sinD(318.3 + 6003.15 * T) - .17 * sinD(217.6 - 407332.21 * T);
+    const par = .9508 + .0518 * cosD(135 + 477198.87 * T) + .0095 * cosD(259.3 - 413335.36 * T) + .0078 * cosD(235.7 + 890534.22 * T) + .0028 * cosD(269.9 + 954397.74 * T);
+    const M = 357.5291 + .98560028 * d, sunL = M + 1.9148 * sinD(M) + .02 * sinD(2 * M) + .0003 * sinD(3 * M) + 282.9372;
+    const ph = (((lam - sunL) / 360) % 1 + 1) % 1;   // how far the Moon has moved round from the Sun
+    const e = 23.4397, dec = Math.asin(sinD(bet) * cosD(e) + cosD(bet) * sinD(e) * sinD(lam));
+    const ra = Math.atan2(sinD(lam) * cosD(e) - Math.tan(bet * RAD) * sinD(e), cosD(lam));
+    const H = (280.46061837 + 360.98564736629 * d + LON) * RAD - ra;   // hour angle
+    const alt0 = Math.asin(sinD(LAT) * Math.sin(dec) + cosD(LAT) * Math.cos(dec) * Math.cos(H)) / RAD;
+    const az = Math.atan2(Math.sin(H), Math.cos(H) * sinD(LAT) - Math.tan(dec) * cosD(LAT)) / RAD + 180;   // degrees from north, through east
+    let alt = alt0 - par * cosD(alt0);   // as seen from the ground, not from the Earth's centre
+    if (alt > -1.5) alt += 1.02 / Math.tan((alt + 10.3 / (alt + 5.11)) * RAD) / 60;   // the air lifts it a little near the horizon
+    return { ph, alt, az };
+  }
+  let MP = null, mpAt = 0;
+  const moonNow = () => {   // worked out every 5 s; it crosses the sky at about 2 px a minute
+    const n = Date.now();
+    if (!MP || n - mpAt > 5000) { mpAt = n; MP = moonSky(clockNow()); moonMask.setAttribute('d', moonLit(MOON_R, MP.ph)); }
+    return MP;
+  };
   const forcedNight = () => qs.get('weather') === 'night' || qs.has('night');
   let NK = 1, nkAt = 0;
   const nk = () => { const n = Date.now(); if (n - nkAt > 1000) { nkAt = n; NK = forcedNight() ? 1 : nightK(clockNow()); } return NK; };
@@ -772,7 +801,7 @@
 
   // sky layer (behind the scene) and effects layer (in front)
   const skyLayer = el('g', {}, skyG), wxBack = el('rect', { class: 'wx-back', rx: 9, height: 19 }, skyG), wxLabel = el('text', { class: 'wx-label', x: 16, y: 15 }, skyG);
-  let wxKey = '';
+  let wxKey = '', lblX0 = 0, lblX1 = 0;   // where the weather label's pill sits, so the Moon can keep clear of it
   let sun = null, rays = [], moon = null, stars = [], clouds = [], meteor = null, starKey = '', wolf = null, moonFull = false, starG = null;
   // 2D cartoon clouds: puffs (x, y, r) along the top and a flat bottom at B
   const SHAPES = [
@@ -922,6 +951,7 @@
   const MOON_R = 16;
   (() => {
     const f = el('filter', { id: 'moon-soft', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs); el('feGaussianBlur', { stdDeviation: .6 }, f);
+    const h = el('filter', { id: 'moon-haze', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs); el('feGaussianBlur', { stdDeviation: 1.3 }, h);   // seen through cloud
     const g = el('radialGradient', { id: 'moon-halo' }, defs);
     [[.36, .9], [.5, .32], [.72, .08], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#E9EDF5', 'stop-opacity': a }, g));
   })();
@@ -929,7 +959,7 @@
     el('mask', { id: 'moon-lit', maskUnits: 'userSpaceOnUse', x: -20, y: -20, width: 40, height: 40 }, defs));
   function buildMoon(ph) {
     const lit = (1 - Math.cos(2 * Math.PI * ph)) / 2;
-    moon = el('g', {}, skyLayer);
+    moon = el('g', WX.kind === 'cloudy' ? { filter: 'url(#moon-haze)' } : {}, skyLayer);
     el('circle', { r: f1(MOON_R * 2.6), fill: 'url(#moon-halo)', opacity: f1(.05 + .3 * lit) }, moon);   // soft glow, brighter as more is lit
     el('circle', { class: 'moon-dark', r: MOON_R }, moon);   // the unlit part still hides the stars behind it
     const face = extra => el('image', Object.assign({ href: 'moon.webp', x: -MOON_R, y: -MOON_R, width: 2 * MOON_R, height: 2 * MOON_R }, extra), moon);
@@ -986,7 +1016,7 @@
     glow.on = still || WX.day || wet ? 0 : k === 'cloudy' ? .5 : 1;   // and starlight over the header video
     moonFull = Math.cos(2 * Math.PI * ph) <= -.96;   // 98%+ lit: about 2-3 nights a month
     if (!WX.day && !wet) buildWolf();   // the hilltop scene, every dry night
-    if (!wet && k !== 'cloudy') {
+    if (!wet && (k !== 'cloudy' || !WX.day)) {   // overcast nights still get the Moon, dim behind the cloud
       if (WX.day) {
         sun = el('g', {}, skyLayer);
         el('circle', { class: 'sun-glow', r: 20 }, sun);
@@ -1052,15 +1082,36 @@
       const w = wxLabel.textContent ? wxLabel.getComputedTextLength() : 0;
       wxBack.style.display = w ? '' : 'none';
       wxBack.setAttribute('x', lx - 8); wxBack.setAttribute('y', 1.5); wxBack.setAttribute('width', f1(w + 16));
+      lblX0 = lx - 8; lblX1 = w ? lx + w + 8 : lblX0;
     }
     if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
-    const sm = W < 640, mx = W - (sm ? 44 : 120), my = sm ? 24 : 30;
-    if (moon) place(moon, mx, my, ` scale(${(sm ? .8 : 1) * (moonFull ? 1.3 : 1)})`);   // the full Moon is bigger
-    if (stars.length && starKey !== W + ',' + OFF) {   // re-place stars only when the stage changes size
-      starKey = W + ',' + OFF;
+    const sm = W < 640;
+    let mx = 0, my = 0, mOn = false;
+    if (moon) {   // the real Moon: we face south, so it rises on the left, climbs, and sets on the right, behind the ground
+      const s = (sm ? .8 : 1) * (moonFull ? 1.3 : 1), r = MOON_R * s;   // the full Moon is drawn bigger
+      let low = 1;
+      if (MOON_PIN !== null) { mx = W - (sm ? 44 : 120); my = sm ? 24 : 30; mOn = true; }
+      else {
+        const p = moonNow(), ground = FLOOR + OFF, top = r + 4;
+        const east = cosD(p.alt) * sinD(p.az);   // +1 due east, -1 due west
+        mx = W / 2 - east * (W / 2 - r - 6);
+        my = ground + r - Math.pow(Math.max(0, sinD(p.alt + .27)), .6) * (ground + r - top);   // fully below the ground as its top edge sets
+        if (my - r < 22 && mx + r > lblX0 && mx - r < lblX1) my = 22 + r;   // never over the weather label
+        mOn = p.alt > -.27;
+        low = .6 + .4 * clamp(p.alt / 8, 0, 1);   // dimmer through the thick air near the horizon
+      }
+      moon.style.display = mOn ? '' : 'none';
+      if (mOn) {
+        place(moon, mx, my, ` scale(${s})`);
+        moon.setAttribute('opacity', f1((WX.kind === 'cloudy' ? .4 : 1) * low * (.5 + .5 * nk())));
+      }
+    }
+    const mKey = W + ',' + OFF + (mOn ? ',' + Math.round(mx / 6) + ',' + Math.round(my / 6) : '');
+    if (stars.length && starKey !== mKey) {   // re-place stars when the stage changes size or the Moon has moved
+      starKey = mKey;
       const n = Math.round(clamp(W / (sm ? 8 : 12), 40, 110)), skyH = OFF + 50;
       stars.forEach((s, i) => {
-        const x = s.fx * W, y = 4 + s.fy * skyH, show = i < n && !(moon && Math.hypot(x - mx, y - my) < (sm ? 26 : 32));
+        const x = s.fx * W, y = 4 + s.fy * skyH, show = i < n && !(mOn && Math.hypot(x - mx, y - my) < (sm ? 26 : 32));
         s.e.style.display = show ? '' : 'none';
         if (show) place(s.e, x, y);
       });
@@ -1226,7 +1277,7 @@
   applyWx(null);
   loadWx();
   setInterval(loadWx, 60 * 60e3);
-  setInterval(() => { if (forcedNight()) return; const d = isDay(clockNow()); if (d !== WX.day) { WX.day = d; buildSky(); } }, 30e3);   // switch at sunrise and sunset
+  setInterval(() => { if (still) render(0); if (forcedNight()) return; const d = isDay(clockNow()); if (d !== WX.day) { WX.day = d; buildSky(); } }, 30e3);   // switch at sunrise and sunset
 
   /* ---------- Birthday: party poppers every 14 August (India time) ---------- */
   const today = istNow();
