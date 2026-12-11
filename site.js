@@ -66,36 +66,51 @@
     fetchPic(pi + 1);
   }, 2500);
 
-  /* ---------- Click the round photo: it drops like a ball, bounces along the ground of the night strip ----------
-     and rolls off the right edge of the header. It stays gone until the page is loaded again. */
+  /* ---------- Click the round photo: it falls like a real ball, bounces lower each time on the ground of the ----------
+     night strip, then rolls off the right edge of the header. It stays gone until the page is loaded again. */
   const portrait = document.getElementById('portrait');
   if (portrait) {
     portrait.style.cursor = 'pointer';
     portrait.addEventListener('click', function drop() {
       portrait.removeEventListener('click', drop);
       const head = portrait.closest('.monitor'), ground = head && head.querySelector('.stage');
-      const p0 = portrait.getBoundingClientRect(), r = p0.width / 2;
-      const floor = (ground ? ground.getBoundingClientRect().bottom - 4 : p0.bottom) - p0.bottom;   // down to where the scene figures stand
-      const gone = (head ? head.getBoundingClientRect().right : window.innerWidth) - p0.left + 12;   // fully past the right edge
+      const p0 = portrait.getBoundingClientRect(), hb = head ? head.getBoundingClientRect() : { left: 0, top: 0, right: window.innerWidth };
+      const r = p0.width / 2, groundY = ground ? ground.getBoundingClientRect().bottom - 4 : p0.bottom;
+      const floor = groundY - p0.bottom, gone = hb.right - p0.left + 12;   // how far down the ground is; fully past the right edge
       portrait.style.position = 'relative'; portrait.style.zIndex = 20;   // in front of the night strip on the way down
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {   // no bouncing: just fade away
         portrait.style.transition = 'opacity .5s'; portrait.style.opacity = 0; portrait.style.pointerEvents = 'none';
         return;
       }
-      const G = 2600, KEEP = .6;   // gravity (px/s^2) and how much of its speed a bounce keeps
-      let x = 0, y = 0, vx = 140, vy = -380, turn = 0, squash = 0, last = performance.now();   // a little hop up first
+      // a soft shadow on the ground: darker and tighter as the ball comes down
+      const shadow = document.createElement('div');
+      shadow.style.cssText = `position:absolute;z-index:19;left:${(p0.left - hb.left).toFixed(1)}px;top:${(groundY - hb.top - 7).toFixed(1)}px;width:${(2 * r).toFixed(1)}px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0));pointer-events:none;opacity:0`;
+      if (head) head.appendChild(shadow);
+      const G = 1700, KEEP = .62, GRIP = .97, ROLL = 6;   // gravity px/s^2, bounce keeps 62% of the speed, a little lost to the ground each bounce, rolling drag px/s^2
+      let x = 0, y = 0, vx = 230, vy = 0, turn = 0, spin = 0, squash = 0, last = performance.now();   // nudged off to the right, starting from rest
       const step = now => {
-        const dt = Math.min(.033, (now - last) / 1000); last = now;
-        vy += G * dt; x += vx * dt; y += vy * dt;
-        if (y >= floor) {
-          y = floor;
-          if (vy > 120) { squash = Math.min(.2, vy / 5000); vy = -vy * KEEP; vx = Math.min(vx * 1.25 + 60, 560); }   // each bounce sends it on to the right
-          else vy = 0;   // done bouncing: roll
+        let left = Math.min(.05, (now - last) / 1000); last = now;
+        while (left > 0) {   // small steps so every bounce lands exactly on the ground
+          const dt = Math.min(left, 1 / 240); left -= dt;
+          if (y < floor || vy < 0) {   // in the air: falls, keeps its spin
+            vy += G * dt; y += vy * dt;
+            if (y >= floor) {
+              y = floor;
+              if (vy > 70) {
+                squash = Math.min(.07, vy / 16000);   // squashes a little on a hard landing
+                vy = -vy * KEEP; vx *= GRIP;
+                spin += (vx / r - spin) * .7;   // the ground grips it and sets it spinning
+              } else vy = 0;   // too slow to bounce: it rolls
+            }
+          } else { vx = Math.max(60, vx - ROLL * dt); spin = vx / r; }   // rolling along, slowing only a little
+          x += vx * dt; turn += spin * dt;
+          squash *= Math.exp(-dt / .045);   // springs back in a few hundredths of a second
         }
-        turn += vx * dt / r;   // rolling, not sliding
-        squash *= Math.pow(.0008, dt);   // flattens on impact and springs back
+        const h = Math.max(0, floor - y), near = 1 - Math.min(1, h / Math.max(60, floor));
         portrait.style.transform = `translate(${x.toFixed(1)}px, ${(y + r * squash).toFixed(1)}px) scale(${(1 + squash).toFixed(3)}, ${(1 - squash).toFixed(3)}) rotate(${turn.toFixed(3)}rad)`;
-        if (x < gone) requestAnimationFrame(step); else portrait.style.visibility = 'hidden';
+        shadow.style.transform = `translateX(${x.toFixed(1)}px) scale(${(.45 + .55 * near).toFixed(3)})`;
+        shadow.style.opacity = (.15 + .55 * near).toFixed(3);
+        if (x < gone) requestAnimationFrame(step); else { portrait.style.visibility = 'hidden'; shadow.remove(); }
       };
       requestAnimationFrame(step);
     });
