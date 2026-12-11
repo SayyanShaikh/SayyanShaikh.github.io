@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.open-meteo.com https://cloudflareinsights.com; form-action 'self' https://formsubmit.co; base-uri 'self'; object-src 'none'; frame-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.open-meteo.com https://cloudflareinsights.com; form-action 'self' https://formsubmit.co; base-uri 'self'; object-src 'none'; frame-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sayyan Shaikh – Lecturer, Computer Science &amp; Engineering</title>
@@ -154,9 +154,21 @@
   .hero-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .hero h1 .nick-main { letter-spacing: .06em; }
   .hero h1 .nick { display: inline-block; vertical-align: .9em; margin-left: .35em; font-family: var(--serif); font-style: italic; font-weight: 500; font-size: clamp(1rem, 2.1vw, 1.5rem); letter-spacing: .01em; color: var(--gold); text-shadow: none; }
-  .monitor-top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 20px; }
-  .monitor-top .home { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: #fff; text-decoration: none; }
-  .monitor-top .where { color: rgba(255,255,255,.7); font-size: .95rem; }
+  /* the verse of the day on the top line (ayah.js): Arabic, then Pickthall's English, words playing in one by one */
+  @font-face { font-family: "Amiri Quran"; src: url("/fonts/amiri-quran-ayat.woff2") format("woff2"); font-display: swap; unicode-range: U+0600-06FF; }
+  .monitor-top { position: relative; padding-top: 16px; text-align: center; cursor: default; }
+  .ayah-ar { margin: 0; font-family: "Amiri Quran", "Noto Naskh Arabic", "Traditional Arabic", "Geeza Pro", serif; font-size: clamp(1.3rem, 2.5vw, 1.7rem); line-height: 2; color: #F7E9C9; text-shadow: 0 1px 12px rgba(11,20,38,.85); }
+  .ayah-en { margin: 0 auto; max-width: 64ch; font-family: var(--serif); font-style: italic; font-size: clamp(.88rem, 1.45vw, 1rem); line-height: 1.5; color: rgba(255,255,255,.84); text-shadow: 0 1px 8px rgba(11,20,38,.95); }
+  .ayah-ref { display: inline-block; margin-left: .45em; font-family: var(--sans); font-style: normal; font-size: .8em; color: var(--gold); text-decoration: none; white-space: nowrap; }
+  .ayah-ref:hover { text-decoration: underline; }
+  html.js .ayah:not(.ready) { opacity: 0; animation: ayah-failsafe 0s 4s forwards; }   /* hidden until today's verse is in; shown anyway after 4 s */
+  @keyframes ayah-failsafe { to { opacity: 1; } }
+  .ayah .w { display: inline-block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ayah.play { cursor: pointer; }
+    .ayah.play .w, .ayah.play .ayah-ref { opacity: 0; filter: blur(4px); transform: translateY(.35em); animation: ayah-in .8s cubic-bezier(.2, .7, .2, 1) var(--d, 0s) forwards; }
+    @keyframes ayah-in { to { opacity: 1; filter: blur(0); transform: none; } }
+  }
   .hero { position: relative; padding-top: clamp(28px, 6vw, 64px); padding-bottom: 8px; }
   .hero-id { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 28px); margin-bottom: 18px; }
   .hero-id h1 { margin: 0; }
@@ -433,7 +445,6 @@
   }
   @media (max-width: 640px) {
     .portrait { width: 92px; border-width: 2.5px; }
-    .monitor-top .where { display: none; }
     .gallery { grid-template-columns: 1fr 1fr; gap: 8px; }
     .gallery .big { grid-column: span 2; grid-row: auto; }
     .gallery .big img, .gallery .wide img { position: static; aspect-ratio: 1; height: auto; }
@@ -465,9 +476,9 @@
   </video>
   <div class="hero-shade" aria-hidden="true"></div>
   <canvas class="hero-stars" id="hero-stars" aria-hidden="true"></canvas>
-  <div class="wrap monitor-top">
-    <a class="home" href="/">sayyanshaikh.com</a>
-    <span class="where">Joida, Karnataka, India</span>
+  <div class="wrap monitor-top ayah" id="ayah" title="Click to play again">
+    <p class="ayah-ar" lang="ar" dir="rtl">اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ</p>
+    <p class="ayah-en"><span class="ayah-tx">Read: In the name of thy Lord Who createth.</span> <a class="ayah-ref" href="https://tanzil.net/#96:1" target="_blank" rel="noopener">Al-'Alaq 96:1</a></p>
   </div>
   <div class="wrap hero">
     <div class="hero-id">
@@ -630,6 +641,7 @@
 <button class="music" id="music" type="button" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="music-label">Play music</span></button>
 
 <script src="/site.js?v=f10909a6df"></script>
+<script src="/ayah.js?v=bfc6f7ebbc"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "54cac8a0d81345529c34ed7463d402f9"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
