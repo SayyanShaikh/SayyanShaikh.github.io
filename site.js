@@ -865,7 +865,7 @@
     glowCv.width = Math.round(r.width * dpr); glowCv.height = Math.round(r.height * dpr);
     gx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const box = (e, p) => { const b = e.getBoundingClientRect(); return [b.left - r.left - p, b.top - r.top - p, b.right - r.left + p, b.bottom - r.top + p]; };
-    glow.avoid = [...heroEl.querySelectorAll('.monitor-top > *, .hero-id, .hero .lead, .hero .role')].map(e => box(e, 16));
+    glow.avoid = [...heroEl.querySelectorAll('.hero-id, .hero .lead, .hero .role, .hero .ayah')].map(e => box(e, 16));
     glow.avoid.push(box(heroEl.querySelector('.stage'), 0));
     // brows, eyes and nose in the video frame (object-fit: cover, positioned 50% 32%)
     const v = document.getElementById('hero-video'), vw = (v && v.videoWidth) || 1280, vh = (v && v.videoHeight) || 720;
