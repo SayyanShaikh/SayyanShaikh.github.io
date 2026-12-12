@@ -835,6 +835,7 @@
     if (!MP || n - mpAt > 5000) { mpAt = n; MP = moonSky(clockNow()); moonMask.setAttribute('d', moonLit(MOON_R, MP.ph)); }
     return MP;
   };
+  const hillScale = sm => clamp((sm ? W * .48 - 76 : W * .28 - 85) / 640, .16, .3);   // the night hilltop: as big as fits beside the blackboard
   const forcedNight = () => qs.get('weather') === 'night' || qs.has('night');
   let NK = 1, nkAt = 0;
   const nk = () => { const n = Date.now(); if (n - nkAt > 1000) { nkAt = n; NK = forcedNight() ? 1 : nightK(clockNow()); } return NK; };
@@ -1137,18 +1138,26 @@
     if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
     const sm = W < 640;
     let mx = 0, my = 0, mOn = false;
-    if (moon) {   // the real Moon: we face south, so it rises on the left, climbs, and sets on the right, behind the ground
+    if (moon) {   // the real Moon: we face south, so it rises on the left, climbs, and sets on the right.
+      // Its horizon is drawn above the figures standing on the ground, so it never sits at anyone's feet.
       const s = (sm ? .8 : 1) * (moonFull ? 1.3 : 1), r = MOON_R * s;   // the full Moon is drawn bigger
       let low = 1;
       if (MOON_PIN !== null) { mx = W - (sm ? 44 : 120); my = sm ? 24 : 30; mOn = true; }
       else {
-        const p = moonNow(), ground = FLOOR + OFF, top = r + 4;
+        const p = moonNow(), top = r + 4, sky = FLOOR + OFF - (sm ? 104 : 110);   // its horizon: clear of the heads, boards and masts below
         const east = cosD(p.alt) * sinD(p.az);   // +1 due east, -1 due west
         mx = W / 2 - east * (W / 2 - r - 6);
-        my = ground + r - Math.pow(Math.max(0, sinD(p.alt + .27)), .6) * (ground + r - top);   // fully below the ground as its top edge sets
+        my = sky - Math.pow(sinD(clamp(p.alt, 0, 90)), .6) * (sky - top);   // low in the sky near the horizon, at the top when overhead
+        if (wolf && cur === scenes.about && wolf.g.style.display !== 'none') {   // over the night hilltop: above the man and the wolves
+          if (!wolf.box || !wolf.box.width) { try { wolf.box = wolf.g.getBBox(); } catch (e) { wolf.box = null; } }
+          if (wolf.box && wolf.box.width) {
+            const sc = hillScale(sm), x0 = W - 8 - (wolf.box.x + wolf.box.width) * sc, peak = FLOOR + OFF + (wolf.box.y - 460) * sc;
+            if (mx + r > x0) my = Math.max(top, Math.min(my, peak - r - 4));
+          }
+        }
         if (my - r < 22 && mx + r > lblX0 && mx - r < lblX1) my = 22 + r;   // never over the weather label
         mOn = p.alt > -.27;
-        low = .6 + .4 * clamp(p.alt / 8, 0, 1);   // dimmer through the thick air near the horizon
+        low = clamp((p.alt + .27) / 3, 0, 1) * (.6 + .4 * clamp(p.alt / 8, 0, 1));   // dimmer in the thick air low down, fading out as it sets
       }
       moon.style.display = mOn ? '' : 'none';
       if (mOn) {
@@ -1180,7 +1189,7 @@
     if (wolf) wolf.g.style.display = cur === scenes.about ? '' : 'none';   // the hilltop belongs to the About tab
     if (wolf && cur === scenes.about) {   // 48 s cycle: each figure holds the summit for 9 s, with slow 3 s crossfades
       wolf.g.setAttribute('opacity', f1(nk()));   // and the whole hilltop fades with the night at dawn and dusk
-      const sc = clamp((sm ? W * .48 - 76 : W * .28 - 85) / 640, .16, .3);   // as big as fits beside the blackboard
+      const sc = hillScale(sm);
       place(wolf.g, W - 8, FLOOR + OFF, ` scale(${-sc} ${sc}) translate(0 -460)`);   // flipped so they face the Moon
       const T = still ? 4 : t % 48;
       let cur = -1, cu = 0;
