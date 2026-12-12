@@ -299,6 +299,7 @@
     return walking ? -Math.abs(s) * 2 : 0;
   }
 
+  let hillOn = false;   // true while the night hilltop stands at the right of the About strip (set by the sky code below)
   /* Teacher: walks to the board, draws, walks off */
   function teacher(chalkD) {
     const g = el('g', { class: 'scene' });
@@ -315,11 +316,17 @@
       g, ground: { y: FLOOR, type: 'splash' },
       layout() { const bx = Math.round(W * (W < 640 ? .52 : .72)); place(board, bx, FLOOR - 86); sx = bx - 30; },   // phones: room for the night hilltop
       frame(t) {
-        const a = (sx + 30) / speed, b = a + teach, d = b + (W + 30 - sx) / speed, c = t % (d + pause);
+        const back = hillOn;   // the night hilltop stands on the right: he turns round and leaves the way he came
+        const a = (sx + 30) / speed, b = a + teach, d = b + (back ? sx + 30 : W + 30 - sx) / speed, c = t % (d + pause);
+        m.dir = 1;
         if (c < a) { place(m.g, -30 + c * speed, FLOOR + stride(m, t, true)); chalk.style.strokeDashoffset = '1'; }
         else if (c < b) { m.busyR = true; stride(m, t, false); limb(m.armR, -128 + Math.sin(t * 6) * 10); place(m.g, sx, FLOOR); chalk.style.strokeDashoffset = String(clamp(1 - (c - a) / (teach * .8), 0, 1)); }
-        else if (c < d) { place(m.g, sx + (c - b) * speed, FLOOR + stride(m, t, true)); chalk.style.strokeDashoffset = '0'; }
-        else place(m.g, W + 40, FLOOR);
+        else if (c < d) {
+          const bob = stride(m, t, true);
+          if (back) { m.dir = -1; m.face.setAttribute('transform', 'translate(-1.6 0)'); }   // facing left
+          place(m.g, back ? sx - (c - b) * speed : sx + (c - b) * speed, FLOOR + bob); chalk.style.strokeDashoffset = '0';
+        }
+        else place(m.g, back ? -40 : W + 40, FLOOR);
       },
       still() { m.busyR = true; stride(m, 0, false); limb(m.armR, -128); place(m.g, sx, FLOOR); chalk.style.strokeDashoffset = '0'; }
     };
@@ -1187,6 +1194,7 @@
     }
     if (starG) starG.setAttribute('opacity', f1(nk()));   // stars fade at first light and come out after sunset
     if (wolf) wolf.g.style.display = cur === scenes.about ? '' : 'none';   // the hilltop belongs to the About tab
+    hillOn = !!wolf && cur === scenes.about;
     if (wolf && cur === scenes.about) {   // 48 s cycle: each figure holds the summit for 9 s, with slow 3 s crossfades
       wolf.g.setAttribute('opacity', f1(nk()));   // and the whole hilltop fades with the night at dawn and dusk
       const sc = hillScale(sm);
