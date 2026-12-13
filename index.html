@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spectral:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<script src="/head.js?v=35084d033f"></script>
+<script src="/head.js?v=c33c2e77ca"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -451,7 +451,8 @@
      (head.js sets data-theme on <html> before the page paints). Each theme has its own colours, a tinted header
      video, and a wallpaper fixed behind the page. */
   html[data-theme] body { background: transparent; }
-  html[data-theme] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--wall-tint), var(--wall) var(--wall-pos) / var(--wall-size, cover) no-repeat, var(--wall-base, transparent); }
+  html[data-theme] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;   /* its own layer: no repainting while scrolling */
+    background: var(--wall-tint), var(--wall) var(--wall-pos) / var(--wall-size, cover) no-repeat, var(--wall-base, transparent); }
   html[data-theme="wolf"] {
     --night: #141414; --deep: #E6E4DF; --panel: rgba(255,255,255,.62); --night-grid: rgba(255,255,255,.05); --night-grid-strong: rgba(255,255,255,.1);
     --signal: #77746E; --gold: #B23A2E; --gold-rgb: 178,58,46; --gold-soft: rgba(178,58,46,.14); --shine-lo: #8C2A20; --shine-hi: #F7D9D0; --gold-hi: #C94A3C; --on-gold: #fff;
@@ -493,7 +494,6 @@
     .ghost.boo svg { animation: ghost-boo .55s ease-out; }
     @keyframes ghost-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
     @keyframes ghost-boo { 0% { transform: scale(1); } 40% { transform: scale(1.35) rotate(-14deg); } 100% { transform: scale(1); } }
-    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; }
   }
 
   /* floating buttons tuck away while scrolling down on phones */

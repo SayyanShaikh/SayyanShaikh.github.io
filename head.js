@@ -29,16 +29,21 @@ if (window.top !== window.self) {
     if (!btn) return;
     const say = () => btn.setAttribute('aria-label', `Change theme (now ${NAME[now]})`);
     say();
-    let warmed = false;   // fetch the wallpapers only once someone reaches for the ghost
-    const warm = () => { if (warmed) return; warmed = true; Object.values(WALL).forEach(u => { new Image().src = u; }); };
+    let warmed = false;   // fetch and decode the wallpapers only once someone reaches for the ghost, so the switch itself is quick
+    const warm = () => {
+      if (warmed) return; warmed = true;
+      Object.values(WALL).forEach(u => { const im = new Image(); im.src = u; if (im.decode) im.decode().catch(() => {}); });
+    };
     ['pointerenter', 'focus', 'touchstart'].forEach(ev => btn.addEventListener(ev, warm, { passive: true }));
     let hide = 0;
     btn.addEventListener('click', () => {
       warm();
       now = ORDER[(ORDER.indexOf(now) + 1) % ORDER.length];
       try { localStorage.setItem('theme', now); } catch (e) { /* not remembered, still changes */ }
-      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (document.startViewTransition && !calm) document.startViewTransition(() => apply(now)); else apply(now);   // cross-fade where the browser can
+      apply(now);   // colours change at once (a whole-page cross-fade made the page stall)
+      if (now !== 'night' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        try { document.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out', pseudoElement: '::before' }); } catch (e) { /* older browser: no fade */ }
+      }   // only the wallpaper fades in, on its own layer, which costs almost nothing
       say();
       btn.classList.remove('boo'); void btn.offsetWidth; btn.classList.add('boo');
       if (tag) { tag.textContent = NAME[now]; tag.classList.add('show'); clearTimeout(hide); hide = setTimeout(() => tag.classList.remove('show'), 1600); }
