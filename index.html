@@ -160,11 +160,13 @@
   /* "Rebel Moon" on its own line under the name, glowing gold, with a slow shine sweeping across it and a glint at the end */
   .hero h1 .nick { position: relative; display: block; width: fit-content; margin: .28em 0 0 .06em; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: clamp(1.2rem, 2.4vw, 1.75rem); line-height: 1.25; letter-spacing: .05em; color: var(--gold); text-shadow: 0 0 10px rgba(var(--gold-rgb),.55), 0 0 28px rgba(var(--gold-rgb),.3); }
   @media (prefers-reduced-motion: no-preference) {
-    .hero h1 .nick { background: linear-gradient(100deg, var(--shine-lo) 0%, var(--gold) 35%, var(--shine-hi) 50%, var(--gold) 65%, var(--shine-lo) 100%) 100% 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: nick-shine 5s ease-in-out infinite, nick-glow 5s ease-in-out infinite; }
-    .hero h1 .nick::after { content: "\2726"; position: absolute; right: -.75em; top: -.3em; font-size: .7em; font-style: normal; color: var(--shine-hi); opacity: 0; transform: scale(.2) rotate(0deg); animation: nick-glint 5s ease-in-out infinite; }
-    @keyframes nick-shine { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0 0; } }
-    @keyframes nick-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(var(--gold-rgb),.45)) drop-shadow(0 0 14px rgba(var(--gold-rgb),.22)); } 50% { filter: drop-shadow(0 0 7px rgba(var(--gold-rgb),.85)) drop-shadow(0 0 22px rgba(var(--gold-rgb),.45)); } }
-    @keyframes nick-glint { 0%, 46% { opacity: 0; transform: scale(.2) rotate(0deg); } 54% { opacity: 1; transform: scale(1.15) rotate(45deg); } 64%, 100% { opacity: 0; transform: scale(.2) rotate(90deg); } }
+    .hero h1 .nick { background: linear-gradient(100deg, var(--shine-lo) 0%, var(--gold) 35%, var(--shine-hi) 50%, var(--gold) 65%, var(--shine-lo) 100%) 100% 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: nick-shine 6s ease-in-out infinite, nick-glow 6s ease-in-out infinite; }
+    .hero h1 .nick::after { content: "\2726"; position: absolute; right: -.75em; top: -.3em; font-size: .7em; font-style: normal; color: var(--shine-hi); opacity: 0; transform: scale(.2) rotate(0deg); animation: nick-glint 6s ease-in-out infinite; }
+    .hero h1 .nick-main { background: linear-gradient(100deg, #CFD5E0 0%, #CFD5E0 36%, var(--shine-hi) 44%, #fff 50%, var(--shine-hi) 56%, #CFD5E0 64%, #CFD5E0 100%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--shade),.85)); animation: name-shine 6s ease-in-out infinite; }
+    @keyframes name-shine { 0% { background-position: 100% 0; } 35%, 100% { background-position: 0 0; } }   /* SAYYAN first, then "Rebel Moon" below */
+    @keyframes nick-shine { 0%, 33% { background-position: 100% 0; } 75%, 100% { background-position: 0 0; } }
+    @keyframes nick-glow { 0%, 35%, 100% { filter: drop-shadow(0 0 4px rgba(var(--gold-rgb),.45)) drop-shadow(0 0 14px rgba(var(--gold-rgb),.22)); } 58% { filter: drop-shadow(0 0 7px rgba(var(--gold-rgb),.85)) drop-shadow(0 0 22px rgba(var(--gold-rgb),.45)); } }
+    @keyframes nick-glint { 0%, 70% { opacity: 0; transform: scale(.2) rotate(0deg); } 77% { opacity: 1; transform: scale(1.15) rotate(45deg); } 86%, 100% { opacity: 0; transform: scale(.2) rotate(90deg); } }
   }
   /* the verse of the day, small, under the title line (ayah.js): Arabic, then Pickthall's English, words playing in one by one */
   @font-face { font-family: "Amiri Quran"; src: url("/fonts/amiri-quran-ayat.woff2") format("woff2"); font-display: swap; unicode-range: U+0600-06FF; }
