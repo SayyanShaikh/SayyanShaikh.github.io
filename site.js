@@ -1279,7 +1279,7 @@
       l.e.setAttribute('opacity', WX.day ? 1 : .5);
     });
     specks.forEach(s => {
-      s.e.style.display = winter ? '' : 'none';
+      s.e.style.display = winter && !WX.day ? '' : 'none';   // night only
       if (winter) { s.e.setAttribute('cx', (((t * s.v + s.off) % (W + 40)) - 20).toFixed(1)); s.e.setAttribute('cy', (s.y + OFF - 40 + Math.sin(t * 2 + s.off) * 6).toFixed(1)); }
     });
     // maple leaves
