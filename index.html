@@ -154,7 +154,8 @@
     background:
       linear-gradient(90deg, rgba(var(--shade),.62) 0%, rgba(var(--shade),.34) 42%, rgba(var(--shade),.10) 72%, rgba(var(--shade),.28) 100%),
       linear-gradient(180deg, rgba(var(--shade),.30) 0%, rgba(var(--shade),0) 25%, rgba(var(--shade),.35) 62%, rgba(var(--shade),.95) 100%); }
-  .monitor > *:not(.hero-video):not(.hero-shade):not(.hero-stars):not(.ghost):not(.ghost-name) { position: relative; }
+  .monitor > *:not(.hero-video):not(.hero-shade):not(.hero-sky):not(.hero-stars):not(.ghost):not(.ghost-name) { position: relative; }
+  .hero-sky { position: absolute; inset: 0; pointer-events: none; }   /* daylight over the night strip, set by site.js from the Sun's height */
   .hero-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .hero h1 .nick-main { letter-spacing: .06em; }
   /* "Rebel Moon" on its own line under the name, glowing gold, with a slow shine sweeping across it and a glint at the end */
@@ -207,8 +208,9 @@
 
   .wx-back { fill: rgba(var(--shade),.72); }
   .wx-label { font: 12px "Atkinson Hyperlegible", system-ui, sans-serif; fill: rgba(255,255,255,.8); paint-order: stroke; stroke: var(--night); stroke-width: 3px; stroke-linejoin: round; }
-  .sun { fill: #F7C04A; } .sun-glow { fill: rgba(242,177,61,.2); }
-  .sun-ray { stroke: #F7C04A; stroke-width: 2.4; stroke-linecap: round; }
+  .sun { fill: var(--sun, #F7C04A); } .sun-glow { fill: var(--sun, #F7C04A); opacity: .22; }
+  .sun-veiled .sun { fill: #F6F0DC; } .sun-veiled .sun-glow { fill: #F6F0DC; opacity: .3; }   /* seen through cloud */
+  .sun-ray { stroke: var(--sun, #F7C04A); stroke-width: 2.4; stroke-linecap: round; }
   .moon-dark { fill: #0F1524; }
   .meteor-head { fill: #fff; }
   .star { transform-box: fill-box; transform-origin: center; }
@@ -537,6 +539,7 @@
     <source src="/hero.mp4" type="video/mp4">
   </video>
   <div class="hero-shade" aria-hidden="true"></div>
+  <div class="hero-sky" id="hero-sky" aria-hidden="true"></div>
   <canvas class="hero-stars" id="hero-stars" aria-hidden="true"></canvas>
   <button class="ghost" id="ghost" type="button" aria-label="Change theme" title="Change theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.4c-4.3 0-7.6 3.4-7.6 7.8v10.3c0 .7.8 1 1.3.6l1.5-1.3 1.6 1.4c.4.3.9.3 1.3 0L12 19.8l1.9 1.4c.4.3.9.3 1.3 0l1.6-1.4 1.5 1.3c.5.4 1.3.1 1.3-.6V10.2c0-4.4-3.3-7.8-7.6-7.8z"/><ellipse class="eye" cx="9.3" cy="10.4" rx="1.45" ry="1.95"/><ellipse class="eye" cx="14.7" cy="10.4" rx="1.45" ry="1.95"/></svg></button>
   <span class="ghost-name" id="ghost-name" aria-live="polite"></span>
@@ -702,7 +705,7 @@
 
 <button class="music" id="music" type="button" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="music-label">Play music</span></button>
 
-<script src="/site.js?v=5dee97c0b5"></script>
+<script src="/site.js?v=b86ef2e901"></script>
 <script src="/ayah.js?v=bfc6f7ebbc"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "54cac8a0d81345529c34ed7463d402f9"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

@@ -842,7 +842,32 @@
     if (!MP || n - mpAt > 5000) { mpAt = n; MP = moonSky(clockNow()); moonMask.setAttribute('d', moonLit(MOON_R, MP.ph)); }
     return MP;
   };
+  function skyXY(alt, az, r, sm) {   // we face south: east on the left, west on the right; the horizon is drawn above the figures on the ground
+    const top = r + 4, sky = FLOOR + OFF - (sm ? 104 : 110);
+    const east = cosD(alt) * sinD(az);   // +1 due east, -1 due west
+    return [W / 2 - east * (W / 2 - r - 6), sky - Math.pow(sinD(clamp(alt, 0, 90)), .6) * (sky - top)];   // low near the horizon, at the top when overhead
+  }
   const hillScale = sm => clamp((sm ? W * .48 - 76 : W * .28 - 85) / 640, .16, .3);   // the night hilltop: as big as fits beside the blackboard
+  // The real Sun over Haliyal: height and direction, the same way as the Moon (within a few hundredths of a degree)
+  function sunSky(now) {
+    const d = (now - J2000) / 864e5, M = 357.5291 + .98560028 * d;
+    const L = M + 1.9148 * sinD(M) + .02 * sinD(2 * M) + .0003 * sinD(3 * M) + 282.9372, e = 23.4397;
+    const dec = Math.asin(sinD(e) * sinD(L)), ra = Math.atan2(cosD(e) * sinD(L), cosD(L));
+    const H = (280.46061837 + 360.98564736629 * d + LON) * RAD - ra;
+    const alt0 = Math.asin(sinD(LAT) * Math.sin(dec) + cosD(LAT) * Math.cos(dec) * Math.cos(H)) / RAD;
+    const az = Math.atan2(Math.sin(H), Math.cos(H) * sinD(LAT) - Math.tan(dec) * cosD(LAT)) / RAD + 180;
+    return { alt: alt0 > -1.5 ? alt0 + 1.02 / Math.tan((alt0 + 10.3 / (alt0 + 5.11)) * RAD) / 60 : alt0, az };
+  }
+  let SP = null, spAt = 0;
+  const sunNow = () => {   // where the Sun is, worked out every 5 s; a ?weather= preview of day at night shows a mid-morning Sun
+    const n = Date.now();
+    if (!SP || n - spAt > 5000) {
+      spAt = n; SP = sunSky(clockNow());
+      if (forcedNight()) SP = { alt: -30, az: SP.az };
+      else if (WX.day && SP.alt < -.27 && qs.has('weather')) SP = { alt: 35, az: 140 };
+    }
+    return SP;
+  };
   const forcedNight = () => qs.get('weather') === 'night' || qs.has('night');
   let NK = 1, nkAt = 0;
   const nk = () => { const n = Date.now(); if (n - nkAt > 1000) { nkAt = n; NK = forcedNight() ? 1 : nightK(clockNow()); } return NK; };
@@ -1074,11 +1099,12 @@
     glow.on = still || WX.day || wet ? 0 : k === 'cloudy' ? .5 : 1;   // and starlight over the header video
     moonFull = Math.cos(2 * Math.PI * ph) <= -.96;   // 98%+ lit: about 2-3 nights a month
     if (!WX.day && !wet) buildWolf();   // the hilltop scene, every dry night
-    if (!wet && (k !== 'cloudy' || !WX.day)) {   // overcast nights still get the Moon, dim behind the cloud
+    if (!wet) {   // overcast skies still get the Sun or Moon, pale behind the cloud
       if (WX.day) {
-        sun = el('g', {}, skyLayer);
+        const veiled = k === 'cloudy';
+        sun = el('g', veiled ? { class: 'sun-veiled', filter: 'url(#moon-haze)' } : {}, skyLayer);
         el('circle', { class: 'sun-glow', r: 20 }, sun);
-        for (let i = 0; i < 10; i++) rays.push(el('line', { class: 'sun-ray', x1: 0, y1: -15, x2: 0, y2: -21, transform: `rotate(${i * 36})` }, sun));
+        if (!veiled) for (let i = 0; i < 10; i++) rays.push(el('line', { class: 'sun-ray', x1: 0, y1: -15, x2: 0, y2: -21, transform: `rotate(${i * 36})` }, sun));
         el('circle', { class: 'sun', r: 11 }, sun);
       } else buildMoon(ph);
     }
@@ -1128,6 +1154,49 @@
   // drizzle: fine slow dots; rain: streaks; heavy: long fast gusting streaks
   const RAINS = { drizzle: { per: 9, len: 4.5, v: 150, vr: 50, slant: .05 }, rain: { per: 8, len: 10, v: 300, vr: 90, slant: .14 }, heavy: { per: 4.5, len: 17, v: 470, vr: 110, slant: .2 } };
 
+  // Sun colour: deep orange at the horizon, gold when low, pale yellow-white high up
+  const sunTint = a => a < 2 ? '#FF7A3C' : a < 6 ? '#FF9F45' : a < 14 ? '#FFC24F' : '#FFE07E';
+  // Daylight over the night strip: the sky's colour follows the Sun's height -- indigo before dawn, orange at sunrise,
+  // golden light, blue by day (grey when overcast), the same in reverse at dusk -- with warm light around the Sun.
+  // At night it is fully clear, so the header looks exactly as before.
+  const skyEl = document.getElementById('hero-sky'), stageBox = heroEl && heroEl.querySelector('.stage');
+  const SKYC = [   // [Sun's height, top colour, horizon colour, light round the Sun, its strength]
+    [-12, [14, 24, 50], [26, 38, 72], [255, 120, 70], 0],
+    [-6, [24, 38, 74], [96, 76, 116], [255, 128, 80], .3],
+    [-1, [48, 70, 118], [236, 140, 98], [255, 150, 90], .55],
+    [4, [62, 102, 160], [246, 184, 122], [255, 196, 128], .5],
+    [10, [56, 116, 184], [152, 196, 232], [255, 236, 196], .32],
+    [25, [44, 110, 186], [132, 186, 232], [255, 250, 226], .24],
+    [90, [38, 104, 184], [120, 178, 228], [255, 252, 236], .2]
+  ];
+  const GREYS = { partly: [.25, [96, 112, 132], [160, 176, 194]], cloudy: [.85, [96, 106, 120], [152, 160, 170]], rain: [.92, [64, 72, 84], [104, 112, 122]], thunder: [.95, [46, 52, 64], [80, 86, 98]] };
+  const mixC = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+  let skyKey = '';
+  function daylight(sp, sm) {
+    if (!skyEl || !stageBox) return;
+    const a = clamp((sp.alt + 12) / 10, 0, 1) * .9;   // none at full night, full from just before sunrise
+    const hb = heroEl.getBoundingClientRect(), stTop = stageBox.getBoundingClientRect().top - hb.top;
+    const [x, yS] = skyXY(sp.alt, sp.az, 20, sm), X = Math.round(x), Y = Math.round(stTop + yS), F = Math.round(stTop + FLOOR + OFF);
+    const key = [Math.round(sp.alt * 4), X >> 2, Y >> 2, Math.round(hb.width), Math.round(hb.height), Math.round(stTop), WX.kind].join();
+    if (key === skyKey) return;
+    skyKey = key;
+    if (a <= 0) { skyEl.style.background = 'none'; return; }
+    let i = 1;
+    while (i < SKYC.length - 1 && sp.alt > SKYC[i][0]) i++;
+    const [h0, t0, z0, g0, s0] = SKYC[i - 1], [h1, t1, z1, g1, s1] = SKYC[i], k = clamp((sp.alt - h0) / (h1 - h0), 0, 1);
+    let top = mixC(t0, t1, k), hor = mixC(z0, z1, k), glow = mixC(g0, g1, k), gs = s0 + (s1 - s0) * k;
+    const grey = GREYS[WX.kind];
+    if (grey) { top = mixC(top, grey[1], grey[0]); hor = mixC(hor, grey[2], grey[0]); gs *= 1 - grey[0] * .6; }
+    const warm = clamp(1 - Math.abs(sp.alt - 1) / 9, 0, 1) * (grey ? 1 - grey[0] * .7 : 1);   // sunrise / sunset glow along the horizon on the Sun's side
+    const wash = .07 * clamp((sp.alt + 2) / 10, 0, 1);   // a touch of daylight on the face above
+    const fade0 = Math.max(0, Math.round(stTop - 90)), fade1 = Math.round(stTop + 30), R = Math.round((sp.alt < 8 ? 300 : 200) * (sm ? .7 : 1));
+    const rgba = (c, al) => `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`;
+    skyEl.style.background = [
+      `radial-gradient(circle at ${X}px ${Y}px, ${rgba(glow, gs * a)} 0, ${rgba(glow, 0)} ${R}px)`,
+      warm > .01 ? `radial-gradient(${Math.round(hb.width * .55)}px ${Math.round((F - fade0) * .9)}px at ${X}px ${F}px, ${rgba([255, 150, 90], .45 * warm * a)}, ${rgba([255, 150, 90], 0)})` : '',
+      `linear-gradient(180deg, rgba(255,246,230,${wash.toFixed(3)}) 0, ${rgba(top, 0)} ${fade0}px, ${rgba(top, a)} ${fade1}px, ${rgba(hor, a)} ${F}px, ${rgba(hor, a)} 100%)`
+    ].filter(Boolean).join(',');
+  }
   function wxFrame(t) {
     glowFrame(t);
     const k = WX.kind, wet = k === 'rain' || k === 'thunder';
@@ -1142,8 +1211,22 @@
       wxBack.setAttribute('x', lx - 8); wxBack.setAttribute('y', 1.5); wxBack.setAttribute('width', f1(w + 16));
       lblX0 = lx - 8; lblX1 = w ? lx + w + 8 : lblX0;
     }
-    if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
-    const sm = W < 640;
+    const sm = W < 640, sp = sunNow();
+    if (sun) {   // the real Sun: rises on the left, highest in the middle around noon, sets on the right
+      const lowK = clamp(sp.alt / 12, 0, 1), s = (sm ? .85 : 1) * (1.2 - .2 * lowK), r = 21 * s;   // a little bigger near the horizon
+      let [sx, sy] = skyXY(sp.alt, sp.az, r, sm);
+      if (sy - r < 22 && sx + r > lblX0 && sx - r < lblX1) sy = 22 + r;   // never over the weather label
+      const on = sp.alt > -.27;
+      sun.style.display = on ? '' : 'none';
+      if (on) {
+        place(sun, sx, sy, ` scale(${s.toFixed(3)})`);
+        rays.forEach((ray, i) => ray.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`));
+        sun.setAttribute('opacity', f1((WX.kind === 'cloudy' ? .6 : 1) * clamp((sp.alt + .27) / 3, .2, 1)));
+        const c = sunTint(sp.alt);
+        if (sun.dataset.c !== c) { sun.dataset.c = c; sun.style.setProperty('--sun', c); }
+      }
+    }
+    daylight(sp, sm);
     let mx = 0, my = 0, mOn = false;
     if (moon) {   // the real Moon: we face south, so it rises on the left, climbs, and sets on the right.
       // Its horizon is drawn above the figures standing on the ground, so it never sits at anyone's feet.
@@ -1151,10 +1234,8 @@
       let low = 1;
       if (MOON_PIN !== null) { mx = W - (sm ? 44 : 120); my = sm ? 24 : 30; mOn = true; }
       else {
-        const p = moonNow(), top = r + 4, sky = FLOOR + OFF - (sm ? 104 : 110);   // its horizon: clear of the heads, boards and masts below
-        const east = cosD(p.alt) * sinD(p.az);   // +1 due east, -1 due west
-        mx = W / 2 - east * (W / 2 - r - 6);
-        my = sky - Math.pow(sinD(clamp(p.alt, 0, 90)), .6) * (sky - top);   // low in the sky near the horizon, at the top when overhead
+        const p = moonNow(), top = r + 4;
+        [mx, my] = skyXY(p.alt, p.az, r, sm);
         if (wolf && cur === scenes.about && wolf.g.style.display !== 'none') {   // over the night hilltop: above the man and the wolves
           if (!wolf.box || !wolf.box.width) { try { wolf.box = wolf.g.getBBox(); } catch (e) { wolf.box = null; } }
           if (wolf.box && wolf.box.width) {
@@ -1280,6 +1361,8 @@
     });
     specks.forEach(s => {
       s.e.style.display = winter ? '' : 'none';
+      const dust = WX.day ? 'rgba(150,122,92,.55)' : '';   // by day they read as dust, not stars
+      if (s.e.style.fill !== dust) s.e.style.fill = dust;
       if (winter) { s.e.setAttribute('cx', (((t * s.v + s.off) % (W + 40)) - 20).toFixed(1)); s.e.setAttribute('cy', (s.y + OFF - 40 + Math.sin(t * 2 + s.off) * 6).toFixed(1)); }
     });
     // maple leaves
