@@ -1202,13 +1202,13 @@
       const T = still ? 4 : t % 48;
       let cur = -1, cu = 0;
       wolf.figs.forEach((fg, i) => {
-        const u = ((T - 12 * i + 1.5) % 48 + 48) % 48, a = still ? (i ? 0 : 1) : clamp(u / 3, 0, 1) * clamp((15 - u) / 3, 0, 1);
+        const u = ((T - 12 * i + 1.5) % 48 + 48) % 48, a = still ? (i ? 0 : 1) : clamp(u / 2.5, 0, 1) * clamp((11.5 - u) / 2.5, 0, 1);   // one at a time: fade in, stay, fade out, then the next
         fg.style.display = a > 0 ? '' : 'none';
         if (a <= 0) return;
         fg.setAttribute('opacity', f1(a));
         if (a === 1 && (cur < 0 || u < cu)) { cur = i; cu = u; }
       });
-      const F = cur >= 0 ? FIGS[cur] : null, h = still ? 1.2 : cu - 4, on = F && h >= 0 && h < 6.5;
+      const F = cur >= 0 ? FIGS[cur] : null, h = still ? 1.2 : cu - 4, on = F && h >= 0 && h < 5;   // breath and howl only while fully there
       wolf.mist.forEach((m, j) => {   // breath in the cold air
         const age = (h + j * .9) % 3.6, vis = on && h > j * .9;
         m.style.display = vis ? '' : 'none';
