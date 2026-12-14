@@ -155,7 +155,7 @@
       linear-gradient(90deg, rgba(var(--shade),.62) 0%, rgba(var(--shade),.34) 42%, rgba(var(--shade),.10) 72%, rgba(var(--shade),.28) 100%),
       linear-gradient(180deg, rgba(var(--shade),.30) 0%, rgba(var(--shade),0) 25%, rgba(var(--shade),.35) 62%, rgba(var(--shade),.95) 100%); }
   .monitor > *:not(.hero-video):not(.hero-shade):not(.hero-sky):not(.hero-stars):not(.ghost):not(.ghost-name) { position: relative; }
-  .hero-sky { position: absolute; inset: 0; pointer-events: none; }   /* daylight over the night strip, set by site.js from the Sun's height */
+  .hero-sky { position: absolute; inset: 0; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 70px); mask-image: linear-gradient(transparent, #000 70px); }   /* soft top edge, glow included */   /* daylight over the night strip, set by site.js from the Sun's height */
   .hero-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .hero h1 .nick-main { letter-spacing: .06em; }
   /* "Rebel Moon" on its own line under the name, glowing gold, with a slow shine sweeping across it and a glint at the end */
@@ -202,6 +202,7 @@
   .floor { stroke: rgba(255,255,255,.28); stroke-width: 1; }
   .stick { stroke: #fff; stroke-width: 3; stroke-linecap: round; fill: none; }
   .stick-head { fill: var(--night); stroke: #fff; stroke-width: 3; }
+  #stage.day .man { filter: drop-shadow(0 0 1px rgba(11,20,38,.95)) drop-shadow(0 0 .6px rgba(11,20,38,.9)); }   /* dark outline by day */
   .board-frame { fill: #1D3A2F; stroke: #8B6A3E; stroke-width: 3; }
   .board-legs { stroke: #8B6A3E; stroke-width: 3; }
   .chalk { fill: none; stroke: #E9F1EA; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
@@ -705,7 +706,7 @@
 
 <button class="music" id="music" type="button" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="music-label">Play music</span></button>
 
-<script src="/site.js?v=b86ef2e901"></script>
+<script src="/site.js?v=ae161dadde"></script>
 <script src="/ayah.js?v=bfc6f7ebbc"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "54cac8a0d81345529c34ed7463d402f9"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

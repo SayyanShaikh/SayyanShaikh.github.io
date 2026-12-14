@@ -242,7 +242,7 @@
   function place(g, x, y, extra) { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})${extra || ''}`); }
 
   function stickman(parent) {
-    const g = el('g', {}, parent), m = { g, hand: { L: null, R: null }, foot: { L: null, R: null }, dir: 1, busyR: false, seed: MEN.length * 1.9 };
+    const g = el('g', { class: 'man' }, parent), m = { g, hand: { L: null, R: null }, foot: { L: null, R: null }, dir: 1, busyR: false, seed: MEN.length * 1.9 };
     const hidden = e => { e.style.display = 'none'; return e; };
     el('line', { class: 'stick', x1: 0, y1: -57, x2: 0, y2: -28 }, g);
     ['armL', 'armR'].forEach(k => { m[k] = el('line', { class: 'stick', x1: 0, y1: -50, x2: 0, y2: -28 }, g); });
@@ -1090,6 +1090,7 @@
       arcs: [0, 1, 2].map(() => el('path', { class: 'howl', 'vector-effect': 'non-scaling-stroke' }, air)) };
   }
   function buildSky() {
+    stage.classList.toggle('day', !!WX.day);   // by day the stick figures get a dark outline against the bright sky
     while (skyLayer.firstChild) skyLayer.removeChild(skyLayer.firstChild);
     while (wolfG.firstChild) wolfG.removeChild(wolfG.firstChild);
     sun = moon = meteor = wolf = starG = null; rays = []; stars = []; clouds = []; starKey = '';
@@ -1188,13 +1189,13 @@
     const grey = GREYS[WX.kind];
     if (grey) { top = mixC(top, grey[1], grey[0]); hor = mixC(hor, grey[2], grey[0]); gs *= 1 - grey[0] * .6; }
     const warm = clamp(1 - Math.abs(sp.alt - 1) / 9, 0, 1) * (grey ? 1 - grey[0] * .7 : 1);   // sunrise / sunset glow along the horizon on the Sun's side
-    const wash = .07 * clamp((sp.alt + 2) / 10, 0, 1);   // a touch of daylight on the face above
-    const fade0 = Math.max(0, Math.round(stTop - 90)), fade1 = Math.round(stTop + 30), R = Math.round((sp.alt < 8 ? 300 : 200) * (sm ? .7 : 1));
+    const off = Math.max(0, Math.round(stTop - 10)), R = Math.round((sp.alt < 8 ? 300 : 200) * (sm ? .7 : 1));   // the daylight starts at the strip, clear of the face above
+    skyEl.style.top = off + 'px';
     const rgba = (c, al) => `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`;
     skyEl.style.background = [
-      `radial-gradient(circle at ${X}px ${Y}px, ${rgba(glow, gs * a)} 0, ${rgba(glow, 0)} ${R}px)`,
-      warm > .01 ? `radial-gradient(${Math.round(hb.width * .55)}px ${Math.round((F - fade0) * .9)}px at ${X}px ${F}px, ${rgba([255, 150, 90], .45 * warm * a)}, ${rgba([255, 150, 90], 0)})` : '',
-      `linear-gradient(180deg, rgba(255,246,230,${wash.toFixed(3)}) 0, ${rgba(top, 0)} ${fade0}px, ${rgba(top, a)} ${fade1}px, ${rgba(hor, a)} ${F}px, ${rgba(hor, a)} 100%)`
+      `radial-gradient(circle at ${X}px ${Y - off}px, ${rgba(glow, gs * a)} 0, ${rgba(glow, 0)} ${R}px)`,
+      warm > .01 ? `radial-gradient(${Math.round(hb.width * .55)}px ${Math.round((F - off) * .9)}px at ${X}px ${F - off}px, ${rgba([255, 150, 90], .45 * warm * a)}, ${rgba([255, 150, 90], 0)})` : '',
+      `linear-gradient(180deg, ${rgba(top, 0)} 0, ${rgba(top, a)} 60px, ${rgba(hor, a)} ${F - off}px, ${rgba(hor, a)} 100%)`
     ].filter(Boolean).join(',');
   }
   function wxFrame(t) {
@@ -1360,9 +1361,7 @@
       l.e.setAttribute('opacity', WX.day ? 1 : .5);
     });
     specks.forEach(s => {
-      s.e.style.display = winter ? '' : 'none';
-      const dust = WX.day ? 'rgba(150,122,92,.55)' : '';   // by day they read as dust, not stars
-      if (s.e.style.fill !== dust) s.e.style.fill = dust;
+      s.e.style.display = winter && !WX.day ? '' : 'none';   // night only: by day they looked like dust or stars
       if (winter) { s.e.setAttribute('cx', (((t * s.v + s.off) % (W + 40)) - 20).toFixed(1)); s.e.setAttribute('cy', (s.y + OFF - 40 + Math.sin(t * 2 + s.off) * 6).toFixed(1)); }
     });
     // maple leaves
