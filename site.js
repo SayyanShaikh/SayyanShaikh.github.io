@@ -842,7 +842,31 @@
     if (!MP || n - mpAt > 5000) { mpAt = n; MP = moonSky(clockNow()); moonMask.setAttribute('d', moonLit(MOON_R, MP.ph)); }
     return MP;
   };
+  function skyXY(alt, az, r, sm) {   // we face south: east on the left, west on the right; the horizon is drawn above the figures on the ground
+    const top = r + 4, sky = FLOOR + OFF - (sm ? 104 : 110), east = cosD(alt) * sinD(az);
+    return [W / 2 - east * (W / 2 - r - 6), sky - Math.pow(sinD(clamp(alt, 0, 90)), .6) * (sky - top)];
+  }
   const hillScale = sm => clamp((sm ? W * .48 - 76 : W * .28 - 85) / 640, .16, .3);   // the night hilltop: as big as fits beside the blackboard
+  // The real Sun over Haliyal: height and direction, the same way as the Moon (within about a third of a degree)
+  function sunSky(now) {
+    const d = (now - J2000) / 864e5, M = 357.5291 + .98560028 * d;
+    const L = M + 1.9148 * sinD(M) + .02 * sinD(2 * M) + .0003 * sinD(3 * M) + 282.9372, e = 23.4397;
+    const dec = Math.asin(sinD(e) * sinD(L)), ra = Math.atan2(cosD(e) * sinD(L), cosD(L));
+    const H = (280.46061837 + 360.98564736629 * d + LON) * RAD - ra;
+    const alt0 = Math.asin(sinD(LAT) * Math.sin(dec) + cosD(LAT) * Math.cos(dec) * Math.cos(H)) / RAD;
+    const az = Math.atan2(Math.sin(H), Math.cos(H) * sinD(LAT) - Math.tan(dec) * cosD(LAT)) / RAD + 180;
+    return { alt: alt0 > -1.5 ? alt0 + 1.02 / Math.tan((alt0 + 10.3 / (alt0 + 5.11)) * RAD) / 60 : alt0, az };
+  }
+  let SP = null, spAt = 0;
+  const sunNow = () => {   // worked out every 5 s; a ?weather= preview of day at night shows a mid-morning Sun
+    const n = Date.now();
+    if (!SP || n - spAt > 5000) {
+      spAt = n; SP = sunSky(clockNow());
+      if (forcedNight()) SP = { alt: -30, az: SP.az };
+      else if (WX.day && SP.alt < -.27 && qs.has('weather')) SP = { alt: 35, az: 140 };
+    }
+    return SP;
+  };
   const forcedNight = () => qs.get('weather') === 'night' || qs.has('night');
   let NK = 1, nkAt = 0;
   const nk = () => { const n = Date.now(); if (n - nkAt > 1000) { nkAt = n; NK = forcedNight() ? 1 : nightK(clockNow()); } return NK; };
@@ -1010,6 +1034,8 @@
   (() => {
     const f = el('filter', { id: 'moon-soft', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs); el('feGaussianBlur', { stdDeviation: .6 }, f);
     const h = el('filter', { id: 'moon-haze', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs); el('feGaussianBlur', { stdDeviation: 1.3 }, h);   // seen through cloud
+    const sl = el('radialGradient', { id: 'sun-light' }, defs);   // the soft daylight round the Sun
+    [[0, .55], [.2, .3], [.5, .1], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#FFF4D6', 'stop-opacity': a }, sl));
     const g = el('radialGradient', { id: 'moon-halo' }, defs);
     [[.36, .9], [.5, .32], [.72, .08], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#E9EDF5', 'stop-opacity': a }, g));
   })();
@@ -1074,12 +1100,15 @@
     glow.on = still || WX.day || wet ? 0 : k === 'cloudy' ? .5 : 1;   // and starlight over the header video
     moonFull = Math.cos(2 * Math.PI * ph) <= -.96;   // 98%+ lit: about 2-3 nights a month
     if (!WX.day && !wet) buildWolf();   // the hilltop scene, every dry night
-    if (!wet && (k !== 'cloudy' || !WX.day)) {   // overcast nights still get the Moon, dim behind the cloud
+    if (!wet) {   // overcast skies still get the Sun or the Moon, pale behind the cloud
       if (WX.day) {
-        sun = el('g', {}, skyLayer);
-        el('circle', { class: 'sun-glow', r: 20 }, sun);
-        for (let i = 0; i < 10; i++) rays.push(el('line', { class: 'sun-ray', x1: 0, y1: -15, x2: 0, y2: -21, transform: `rotate(${i * 36})` }, sun));
-        el('circle', { class: 'sun', r: 11 }, sun);
+        const veiled = k === 'cloudy';
+        sun = el('g', veiled ? { class: 'sun-veiled' } : {}, skyLayer);
+        el('circle', { class: 'sun-light', r: veiled ? 120 : 95, fill: 'url(#sun-light)' }, sun);
+        const disc = el('g', veiled ? { filter: 'url(#moon-haze)' } : {}, sun);
+        el('circle', { class: 'sun-glow', r: 20 }, disc);
+        if (!veiled) for (let i = 0; i < 10; i++) rays.push(el('line', { class: 'sun-ray', x1: 0, y1: -15, x2: 0, y2: -21, transform: `rotate(${i * 36})` }, disc));
+        el('circle', { class: 'sun', r: 11 }, disc);
       } else buildMoon(ph);
     }
     const phone = W < 640, small = phone ? .9 : 1.4;
@@ -1142,8 +1171,25 @@
       wxBack.setAttribute('x', lx - 8); wxBack.setAttribute('y', 1.5); wxBack.setAttribute('width', f1(w + 16));
       lblX0 = lx - 8; lblX1 = w ? lx + w + 8 : lblX0;
     }
-    if (sun) { place(sun, W - (W < 640 ? 42 : 120), 24); rays.forEach((r, i) => r.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`)); }
-    const sm = W < 640;
+    const sm = W < 640, sp = sunNow();
+    if (sun) {   // the real Sun: rises on the left, highest in the middle around noon, sets on the right
+      const s = (sm ? .85 : 1) * (1.2 - .2 * clamp(sp.alt / 12, 0, 1)), r = 21 * s;   // a little bigger near the horizon
+      let [sx, sy] = skyXY(sp.alt, sp.az, r, sm);
+      if (sy - r < 22 && sx + r > lblX0 && sx - r < lblX1) sy = 22 + r;   // never over the weather label
+      const on = sp.alt > -.27;
+      sun.style.display = on ? '' : 'none';
+      if (on) {
+        place(sun, sx, sy, ` scale(${s.toFixed(3)})`);
+        rays.forEach((ray, i) => ray.setAttribute('transform', `rotate(${(i * 36 + t * 12).toFixed(1)})`));
+        sun.setAttribute('opacity', f1((WX.kind === 'cloudy' ? .6 : 1) * clamp((sp.alt + .27) / 3, .2, 1)));
+        const c = sp.alt < 2 ? '#FF8A3D' : sp.alt < 6 ? '#FFA94A' : sp.alt < 14 ? '#FFC64F' : '#FFE07E';   // orange near the horizon, pale yellow high up
+        if (sun.dataset.c !== c) { sun.dataset.c = c; sun.style.setProperty('--sun', c); }
+      }
+    }
+    if (heroEl) {   // daylight: 0 at night, rising from just before sunrise to full when the Sun is 8 degrees up (brighter video, lighter strip, haze)
+      const dk = (WX.day || sp.alt > -2 ? clamp((sp.alt + 2) / 10, 0, 1) : 0).toFixed(2);
+      if (heroEl.dataset.dk !== dk) { heroEl.dataset.dk = dk; heroEl.style.setProperty('--dayk', dk); }
+    }
     let mx = 0, my = 0, mOn = false;
     if (moon) {   // the real Moon: we face south, so it rises on the left, climbs, and sets on the right.
       // Its horizon is drawn above the figures standing on the ground, so it never sits at anyone's feet.
