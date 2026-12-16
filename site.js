@@ -1004,6 +1004,26 @@
   // night sky: glittering stars (twinkles, quick glints and spinning sparkles), now and then a shooting star
   const SPARK = 'M0 -5 L.8 -.8 L5 0 L.8 .8 L0 5 L-.8 .8 L-5 0 L-.8 -.8 Z';
   gradH('meteor-grad', [[0, '#FFFFFF', .95], [1, '#BFD8FF', 0]]);
+  (() => { const g = el('radialGradient', { id: 'star-halo' }, defs); [[0, .95], [.3, .4], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#FFFFFF', 'stop-opacity': a }, g)); })();
+
+  /* Stars flare up at random: at random moments (about once a second on average) a random star
+     swells and glows for a second or two, now and then with a four-pointed sparkle; no star keeps a rhythm. */
+  function flare() {
+    if (!starG || document.hidden || +(starG.getAttribute('opacity') || 1) < .3) return;
+    const lit = stars.filter(o => o.e.style.display !== 'none');
+    if (!lit.length) return;
+    const o = lit[Math.floor(Math.random() * lit.length)], big = Math.random() < .2;
+    const dur = (big ? 1100 : 650) + Math.random() * (big ? 1400 : 800), peak = big ? 2.8 + Math.random() * 1.6 : 1.7 + Math.random() * .9;
+    const opts = { duration: dur, easing: 'ease-in-out' };
+    o.s.animate([{ opacity: .6, transform: 'scale(1)' }, { opacity: 1, transform: `scale(${peak.toFixed(2)})`, offset: .35 }, { opacity: .6, transform: 'scale(1)' }], opts);
+    const halo = el('circle', { r: big ? 10 : 6, fill: 'url(#star-halo)', opacity: 0 }, o.e);
+    halo.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: big ? .85 : .55, transform: 'scale(1)', offset: .35 }, { opacity: 0, transform: 'scale(.5)' }], opts).onfinish = () => halo.remove();
+    if (big) {
+      const x = el('path', { d: SPARK, opacity: 0 }, o.e), turn = Math.random() < .5 ? -1 : 1;
+      x.animate([{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: `scale(${(1.1 + Math.random() * .6).toFixed(2)}) rotate(${turn * 30}deg)`, offset: .4 }, { opacity: 0, transform: `scale(.3) rotate(${turn * 70}deg)` }], opts).onfinish = () => x.remove();
+    }
+  }
+  if (!still) (function next() { setTimeout(() => { flare(); next(); }, 120 - Math.log(1 - Math.random()) * 800); })();   // random gaps (about one a second), not a beat
   function starField(faint) {
     starG = el('g', {}, skyLayer);
     for (let i = 0; i < 110; i++) {
@@ -1019,7 +1039,7 @@
       } else s = el('circle', { class: kind ? 'star ' + kind : 'star', r: f1(.65 + .85 * hash(i, 5.1) ** 2) }, e);
       s.style.animationDuration = f1((kind === 'spark' ? 2.4 : kind === 'glint' ? 3.2 : 2.2) + 3.3 * hash(i, 7.7)) + 's';
       s.style.animationDelay = '-' + f1(hash(i, 8.8) * 7) + 's';   // start out of step with each other
-      stars.push({ e, fx: hash(i, 2.2), fy: hash(i, 3.3) ** 1.5 });   // more stars high up, fewer near the horizon
+      stars.push({ e, s, fx: hash(i, 2.2), fy: hash(i, 3.3) ** 1.5 });   // more stars high up, fewer near the horizon
     }
     if (faint) return;   // no shooting stars through cloud cover
     meteor = el('g', { style: 'display:none' }, starG);
