@@ -736,8 +736,13 @@
   ];
   BALLOONS.forEach(([a, b, c], i) => {
     const gr = el('radialGradient', { id: 'balloon-' + i, cx: .42, cy: .38, r: .65, fx: .34, fy: .28 }, defs);
-    [[0, a], [.35, b], [1, c]].forEach(([o, col]) => el('stop', { offset: o, 'stop-color': col }, gr));
+    [[0, '#fff'], [.14, a], [.45, b], [1, c]].forEach(([o, col]) => el('stop', { offset: o, 'stop-color': col }, gr));   // a white hot spot, so it looks glossy
   });
+  {   // the sheen that sweeps across a balloon now and then, kept inside its outline
+    const sh = el('linearGradient', { id: 'balloon-sheen', x1: 0, x2: 1, y1: 0, y2: 0 }, defs);
+    [[0, 0], [.5, .8], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#fff', 'stop-opacity': a }, sh));
+    el('ellipse', { rx: 9.5, ry: 11.5 }, el('clipPath', { id: 'balloon-clip' }, defs));
+  }
   function archerScene() {
     const g = el('g', { class: 'scene' });
     el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
@@ -765,7 +770,13 @@
       el('path', { class: 'balloon-string', d: 'M0 13.5 q3.5 7 0 13 q-3.5 6 0 12' }, b.g);
       el('path', { class: 'balloon-knot', d: 'M0 11.5 L-2.4 15 L2.4 15 Z', fill: BALLOONS[c][2] }, b.g);
       el('ellipse', { rx: 9.5, ry: 11.5, fill: `url(#balloon-${c})` }, b.g);
+      const sheen = el('rect', { class: 'balloon-sheen', x: -3, y: -18, width: 6, height: 36 }, el('g', { transform: 'rotate(22)' }, el('g', { 'clip-path': 'url(#balloon-clip)' }, b.g)));
       el('ellipse', { class: 'balloon-shine', cx: -3.6, cy: -4.6, rx: 1.8, ry: 3, transform: 'rotate(25 -3.6 -4.6)' }, b.g);
+      el('circle', { class: 'balloon-dot', cx: -1.2, cy: -8.4, r: .9 }, b.g);
+      const glint = el('path', { class: 'balloon-glint', d: 'M-3.6 -10.6 L-2.9 -5.3 L-3.6 0 L-4.3 -5.3 Z M-8.9 -4.6 L-3.6 -5.3 L1.7 -4.6 L-3.6 -3.9 Z' }, b.g);
+      const dur = f1(3 + 3 * Math.random()) + 's', delay = '-' + f1(6 * Math.random()) + 's';   // each balloon on its own beat
+      sheen.style.animationDuration = glint.style.animationDuration = dur;
+      sheen.style.animationDelay = glint.style.animationDelay = delay;
       balloons.push(b);
       return b;
     }
