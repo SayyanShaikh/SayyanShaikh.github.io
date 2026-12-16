@@ -253,13 +253,13 @@
   .balloon-string { fill: none; stroke: rgba(255,255,255,.55); stroke-width: .8; } .balloon-shine { fill: rgba(255,255,255,.85); }
   .balloon-dot { fill: rgba(255,255,255,.75); }
   .balloon-sheen { fill: url(#balloon-sheen); opacity: 0; }
-  .balloon-glint { fill: #fff; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .balloon-glint { fill: #fff; opacity: 0; transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 1.6px #fff); }
   @media (prefers-reduced-motion: no-preference) {
-    .balloon-sheen { animation: balloon-sheen 4s linear infinite; }
-    .balloon-glint { animation: balloon-glint 4s ease-out infinite; }
+    .balloon-sheen { animation: balloon-sheen 7s linear infinite; }
+    .balloon-glint { animation: balloon-glint 7s ease-out infinite; }
   }
-  @keyframes balloon-sheen { 0% { transform: translateX(-26px); opacity: 1; } 30% { transform: translateX(26px); opacity: 1; } 31%, 100% { transform: translateX(26px); opacity: 0; } }
-  @keyframes balloon-glint { 0%, 9% { opacity: 0; transform: scale(.2) rotate(0deg); } 14% { opacity: 1; transform: scale(1.15) rotate(25deg); } 26%, 100% { opacity: 0; transform: scale(.2) rotate(45deg); } }
+  @keyframes balloon-sheen { 0% { transform: translateX(-15px); opacity: 0; } 3% { opacity: 1; } 33% { transform: translateX(15px); opacity: 1; } 36%, 100% { transform: translateX(16px); opacity: 0; } }
+  @keyframes balloon-glint { 0%, 8% { opacity: 0; transform: scale(.2) rotate(0deg); } 14% { opacity: 1; transform: scale(1.6) rotate(25deg); } 21% { opacity: 1; transform: scale(1.4) rotate(35deg); } 31%, 100% { opacity: 0; transform: scale(.2) rotate(50deg); } }
   .pop-line { stroke-width: 1.6; stroke-linecap: round; }
   .night .k-white .cl-sh { fill: #7F8DA6; } .night .k-white .cl-mn { fill: #A7B4C9; } .night .k-white .cl-rim { stroke: #C3CDDC; } .night .k-white .cl-o { stroke: #6F7D96; }
   .night .k-grey .cl-sh { fill: #5E6980; } .night .k-grey .cl-mn { fill: #7D899E; } .night .k-grey .cl-rim { stroke: #96A2B5; } .night .k-grey .cl-o { stroke: #4F5A6F; }
@@ -722,7 +722,7 @@
 
 <button class="music" id="music" type="button" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="music-label">Play music</span></button>
 
-<script src="/site.js?v=0a9909899b"></script>
+<script src="/site.js?v=c6ed88e2f9"></script>
 <script src="/ayah.js?v=bfc6f7ebbc"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "54cac8a0d81345529c34ed7463d402f9"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
