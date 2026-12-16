@@ -850,7 +850,7 @@
             dir = target.x > ax ? 1 : -1;
             aimTo = solve(target) + miss;
             if (state === 'draw') { draw = Math.min(16, draw + dt * 16 / .55); if (t >= until) { state = 'hold'; until = t + .15 + .5 * Math.random(); } }
-            else if (t >= until && Math.abs(aim - aimTo) < .03) {   // let go
+            else if (t >= until && Math.abs(Math.atan2(Math.sin(aimTo - aim), Math.cos(aimTo - aim))) < .03) {   // let go (angles compared the short way round, so facing left works too)
               const ux = Math.cos(aim), uy = Math.sin(aim);
               arrows.push({ g: arrowShape(shotG), x: ax + (ARM - 18) * ux, y: FLOOR - 50 + (ARM - 18) * uy, vx: V * ux, vy: V * uy });
               state = 'loose'; until = t + .35; draw = 0; target = null;
@@ -858,7 +858,7 @@
           }
         } else if (state === 'loose' && t >= until) { state = 'rest'; until = t + .4 + Math.random(); }
         let da = aimTo - aim; da = Math.atan2(Math.sin(da), Math.cos(da));   // turn the short way round
-        aim += da * Math.min(1, dt * 7);
+        aim += da * Math.min(1, dt * 7); aim = Math.atan2(Math.sin(aim), Math.cos(aim));
         pose(t, running);
         for (let i = arrows.length - 1; i >= 0; i--) {   // arrows fly, drop a little, pop what they touch
           const a = arrows[i];
