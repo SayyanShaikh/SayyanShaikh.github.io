@@ -834,7 +834,7 @@
       layout() { if (!ax) ax = standX = Math.round(W * .25); ax = clamp(ax, 24, W - 24); },
       frame(t) {
         const dt = clamp(t - tPrev, 0, .05); tPrev = t;
-        if (t >= nextB && balloons.length < (W < 640 ? 3 : 5)) { spawn(); nextB = t + 1 + 2 * Math.random(); }
+        if (t >= nextB && balloons.length < (W < 640 ? 2 : 3)) { spawn(); nextB = t + 2 + 2.5 * Math.random(); }   // only a few in the sky at a time
         for (let i = balloons.length - 1; i >= 0; i--) {   // drift up, sway, fade out at the top of the strip
           const b = balloons[i];
           b.y -= b.vy * dt; b.x += (b.drift + Math.sin(t * .9 + b.ph) * 5) * dt;
@@ -889,8 +889,8 @@
           if (k.age > 1.2) { k.g.remove(); k.bits.forEach(c => c.e.remove()); bursts.splice(i, 1); }
         }
       },
-      still() {   // no motion: he stands drawn, aiming at a balloon, two more in the sky
-        while (balloons.length < 3) spawn(W * [.62, .78, .9][balloons.length], FLOOR - [95, 70, 110][balloons.length]);
+      still() {   // no motion: he stands drawn, aiming at a balloon, one more in the sky
+        while (balloons.length < 2) spawn(W * [.62, .78, .9][balloons.length], FLOOR - [95, 70, 110][balloons.length]);
         balloons.forEach(b => place(b.g, b.x, b.y));
         dir = 1; draw = 16; state = 'hold'; aim = Math.atan2(balloons[0].y - (FLOOR - 50), balloons[0].x - ax); pose(0, false);
       }
