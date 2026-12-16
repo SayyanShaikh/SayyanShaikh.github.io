@@ -741,17 +741,8 @@
   function archerScene() {
     const g = el('g', { class: 'scene' });
     el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
-    const skyG = el('g', {}, g), shotG = el('g', {}, g), grassG = el('g', {}, g);
+    const skyG = el('g', {}, g), shotG = el('g', {}, g);
     const m = stickman(g);
-    function grass() {   // tiny tufts along the ground, swaying a little (redrawn when the strip changes width)
-      grassG.textContent = '';
-      for (let i = 0, x = 4 + 10 * hash(0, 3.7); x < W; i++, x += 12 + 18 * hash(i, 5.3)) {
-        const h = 3.5 + 4 * hash(i, 8.1), lean = (hash(i, 2.9) - .5) * 2;
-        const tuft = el('path', { class: 'grass', d: `M${f1(x)} ${FLOOR}q${f1(-1 + lean)} ${f1(-h * .5)} ${f1(-2.6 + lean)} ${f1(-h)}M${f1(x)} ${FLOOR}q${f1(.3 + lean)} ${f1(-h * .6)} ${f1(.6 + lean)} ${f1(-h - 1.5)}M${f1(x)} ${FLOOR}q${f1(1 + lean)} ${f1(-h * .5)} ${f1(2.6 + lean)} ${f1(-h * .8)}` }, grassG);
-        tuft.style.animationDuration = f1(2.4 + 1.6 * hash(i, 6.6)) + 's';
-        tuft.style.animationDelay = '-' + f1(3 * hash(i, 4.2)) + 's';
-      }
-    }
     const arrowShape = parent => {   // tail at 0 0, tip at 29 0
       const a = el('g', {}, parent);
       el('line', { class: 'arrow-shaft', x1: 0, y1: 0, x2: 25, y2: 0 }, a);
@@ -829,7 +820,7 @@
     }
     return {
       g, ground: { y: FLOOR, type: 'splash' },
-      layout() { if (!ax) ax = standX = Math.round(W * .25); ax = clamp(ax, 24, W - 24); grass(); },
+      layout() { if (!ax) ax = standX = Math.round(W * .25); ax = clamp(ax, 24, W - 24); },
       frame(t) {
         const dt = clamp(t - tPrev, 0, .05); tPrev = t;
         if (t >= nextB && balloons.length < (W < 640 ? 3 : 5)) { spawn(); nextB = t + 1 + 2 * Math.random(); }
