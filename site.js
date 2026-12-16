@@ -211,7 +211,7 @@
   const FLOOR = 126, H = 130;
   let W = stage.clientWidth || 1200;
   const mkG = tr => { const g = document.createElementNS(NS, 'g'); if (tr) g.setAttribute('transform', tr); stage.appendChild(g); return g; };
-  const skyG = mkG(), world = mkG('translate(0 40)'), wolfG = mkG(), fxG = mkG();   // wolfG: full-moon wolf, in front of every scene
+  const skyG = mkG(), wolfG = mkG(), world = mkG('translate(0 40)'), fxG = mkG();   // wolfG: the night hilltop, behind the people and balloons of every scene
   let OFF = 40;   // sky height above the scene; grows with the stage
   let RAIN = false;
   const MEN = [];
@@ -741,8 +741,17 @@
   function archerScene() {
     const g = el('g', { class: 'scene' });
     el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
-    const skyG = el('g', {}, g), shotG = el('g', {}, g);
+    const skyG = el('g', {}, g), shotG = el('g', {}, g), grassG = el('g', {}, g);
     const m = stickman(g);
+    function grass() {   // tiny tufts along the ground, swaying a little (redrawn when the strip changes width)
+      grassG.textContent = '';
+      for (let i = 0, x = 4 + 10 * hash(0, 3.7); x < W; i++, x += 12 + 18 * hash(i, 5.3)) {
+        const h = 3.5 + 4 * hash(i, 8.1), lean = (hash(i, 2.9) - .5) * 2;
+        const tuft = el('path', { class: 'grass', d: `M${f1(x)} ${FLOOR}q${f1(-1 + lean)} ${f1(-h * .5)} ${f1(-2.6 + lean)} ${f1(-h)}M${f1(x)} ${FLOOR}q${f1(.3 + lean)} ${f1(-h * .6)} ${f1(.6 + lean)} ${f1(-h - 1.5)}M${f1(x)} ${FLOOR}q${f1(1 + lean)} ${f1(-h * .5)} ${f1(2.6 + lean)} ${f1(-h * .8)}` }, grassG);
+        tuft.style.animationDuration = f1(2.4 + 1.6 * hash(i, 6.6)) + 's';
+        tuft.style.animationDelay = '-' + f1(3 * hash(i, 4.2)) + 's';
+      }
+    }
     const arrowShape = parent => {   // tail at 0 0, tip at 29 0
       const a = el('g', {}, parent);
       el('line', { class: 'arrow-shaft', x1: 0, y1: 0, x2: 25, y2: 0 }, a);
@@ -755,7 +764,7 @@
     const string = el('path', { class: 'bow-string' }, bow), nocked = arrowShape(bow);
     const balloons = [], arrows = [], bursts = [];
     const V = 520, G = 110, ARM = 21;   // arrow speed and drop (px/s, px/s^2), arm length
-    let ax = 0, dir = 1, standX = 0, aim = -.25, aimTo = -.25, draw = 0, state = 'rest', until = 1, target = null, miss = 0, tPrev = 0, nextB = 0;
+    let raise = 0, ax = 0, dir = 1, standX = 0, aim = -.25, aimTo = -.25, draw = 0, state = 'rest', until = 1, target = null, miss = 0, tPrev = 0, nextB = 0;
     const top = () => -OFF;   // the top of the strip
     const run = () => (W < 640 ? 150 : 230);   // running speed, px/s
     function spawn(x, y) {
@@ -794,7 +803,7 @@
       let side = Math.random() < .5 ? -1 : 1;   // its left or its right, at random, so he faces and shoots either way
       if (target.x - side * near < 24 || target.x - side * near > W - 24) side = -side;
       standX = clamp(target.x - side * near, 24, W - 24);
-      miss = Math.random() < .25 ? (Math.random() < .5 ? -1 : 1) * (.05 + .06 * Math.random()) : 0;
+      miss = Math.random() < .35 ? (Math.random() < .5 ? -1 : 1) * (target.r + 8 + 14 * Math.random()) : 0;   // about one shot in three goes past, clear of the balloon (px to one side)
       state = Math.abs(standX - ax) > 6 ? 'run' : 'draw'; until = t + .7;
       return true;
     }
@@ -802,25 +811,25 @@
       if (running) stride(m, t * 1.9, true); else { stride(m, t, false); limb(m.legL, 16); limb(m.legR, -16); }   // running, or feet apart to shoot
       m.dir = dir;
       m.face.setAttribute('transform', `translate(${dir * 1.6} 0)`);
-      const ux = Math.cos(aim), uy = Math.sin(aim), pull = 2 + draw;
-      if (running) {   // bow carried low in the leading hand
-        const gx = 12 * dir, gy = -36;
-        m.hand.L = { x: gx, y: gy };
-        place(bow, gx, gy, ` rotate(${dir > 0 ? -70 : -110})`);
-      } else {
-        const gx = ARM * ux, gy = -50 + ARM * uy;
-        m.hand.L = { x: gx, y: gy };   // bow arm straight out
-        m.hand.R = { x: gx - pull * ux, y: gy - pull * uy, ex: gx - (pull + 10) * ux, ey: gy - (pull + 10) * uy - 3 };   // drawing hand on the string, elbow back
-        place(bow, gx, gy, ` rotate(${f1(aim * 180 / Math.PI)})`);
-      }
-      string.setAttribute('d', `M-2 -17 L${f1(running ? -2 : -pull)} 0 L-2 17`);
-      nocked.style.display = state === 'loose' || running ? 'none' : '';
+      // Not shooting: the bow hangs upright in the hand at his side, string towards him, no arrow on it.
+      // Shooting: the arm comes up and out towards the balloon, then he nocks and draws. 'raise' blends the two.
+      const ux = Math.cos(aim), uy = Math.sin(aim), pull = 2 + draw, k = ease(raise);
+      const swing = running ? Math.sin(t * 1.9 * Math.PI * 2 * 1.7) : 0;
+      const cx = (8 + 2 * swing) * dir, cy = -30;   // at his side
+      const gx = lerp(cx, ARM * ux, k), gy = lerp(cy, -50 + ARM * uy, k);
+      const carry = (dir > 0 ? 0 : 180) + 6 * swing * dir, aimDeg = aim * 180 / Math.PI;
+      const ang = carry + (((aimDeg - carry) % 360 + 540) % 360 - 180) * k;   // turn the short way round
+      m.hand.L = { x: gx, y: gy };
+      if (k > .6 && (state === 'draw' || state === 'hold')) m.hand.R = { x: gx - pull * ux, y: gy - pull * uy, ex: gx - (pull + 10) * ux, ey: gy - (pull + 10) * uy - 3 };   // drawing hand on the string, elbow back
+      place(bow, gx, gy, ` rotate(${f1(ang)})`);
+      string.setAttribute('d', `M-2 -17 L${f1(-pull)} 0 L-2 17`);
+      nocked.style.display = k > .6 && (state === 'draw' || state === 'hold') ? '' : 'none';
       place(nocked, -pull, 0);
       place(m.g, ax, FLOOR + (running ? -Math.abs(Math.sin(t * 1.9 * Math.PI * 2 * 1.7)) * 3 : 0));
     }
     return {
       g, ground: { y: FLOOR, type: 'splash' },
-      layout() { if (!ax) ax = standX = Math.round(W * .25); ax = clamp(ax, 24, W - 24); },
+      layout() { if (!ax) ax = standX = Math.round(W * .25); ax = clamp(ax, 24, W - 24); grass(); },
       frame(t) {
         const dt = clamp(t - tPrev, 0, .05); tPrev = t;
         if (t >= nextB && balloons.length < (W < 640 ? 3 : 5)) { spawn(); nextB = t + 1 + 2 * Math.random(); }
@@ -848,15 +857,16 @@
           if (!target) { state = 'rest'; until = t + .4; }
           else {
             dir = target.x > ax ? 1 : -1;
-            aimTo = solve(target) + miss;
-            if (state === 'draw') { draw = Math.min(16, draw + dt * 16 / .55); if (t >= until) { state = 'hold'; until = t + .15 + .5 * Math.random(); } }
-            else if (t >= until && Math.abs(Math.atan2(Math.sin(aimTo - aim), Math.cos(aimTo - aim))) < .03) {   // let go (angles compared the short way round, so facing left works too)
+            aimTo = solve(target) + miss / Math.max(60, Math.hypot(target.x - ax, target.y - FLOOR + 50));
+            if (state === 'draw') { if (raise > .9) draw = Math.min(16, draw + dt * 16 / .55); if (t >= until && draw >= 16) { state = 'hold'; until = t + .15 + .5 * Math.random(); } }
+            else if (t >= until && raise >= 1 && Math.abs(Math.atan2(Math.sin(aimTo - aim), Math.cos(aimTo - aim))) < .03) {   // let go (angles compared the short way round, so facing left works too)
               const ux = Math.cos(aim), uy = Math.sin(aim);
               arrows.push({ g: arrowShape(shotG), x: ax + (ARM - 18) * ux, y: FLOOR - 50 + (ARM - 18) * uy, vx: V * ux, vy: V * uy });
               state = 'loose'; until = t + .35; draw = 0; target = null;
             }
           }
         } else if (state === 'loose' && t >= until) { state = 'rest'; until = t + .4 + Math.random(); }
+        raise = clamp(raise + dt * ((state === 'draw' || state === 'hold' || state === 'loose') ? 3.5 : -2.5), 0, 1);   // bow up to shoot, down to carry
         let da = aimTo - aim; da = Math.atan2(Math.sin(da), Math.cos(da));   // turn the short way round
         aim += da * Math.min(1, dt * 7); aim = Math.atan2(Math.sin(aim), Math.cos(aim));
         pose(t, running);
