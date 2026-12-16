@@ -787,11 +787,11 @@
     }
     function choose(t) {   // a balloon low enough to reach in time, and a spot beside it to shoot from
       const reach = b => b.y - b.vy * (Math.abs(b.x - ax) / run() + 1.6) > top() + 30;   // still in the sky by the time he gets there and draws
-      const ok = balloons.filter(b => b.y < FLOOR - 40 && b.x > 12 && b.x < W - 12 && reach(b)).sort((p, q) => Math.abs(p.x - ax) - Math.abs(q.x - ax));
+      const ok = balloons.filter(b => b.y < FLOOR - 40 && b.x > 12 && b.x < W - 12 && reach(b));
       if (!ok.length) return false;
-      target = ok[Math.floor(Math.random() * Math.min(3, ok.length))];   // one of the nearer ones, at random
+      target = ok[Math.floor(Math.random() * ok.length)];   // any balloon he can reach, at random
       const near = W < 640 ? 70 + 60 * Math.random() : 110 + 110 * Math.random();
-      let side = (target.x > ax ? 1 : -1) * (Math.random() < .7 ? 1 : -1);   // usually the near side of it, sometimes running round to the far side
+      let side = Math.random() < .5 ? -1 : 1;   // its left or its right, at random, so he faces and shoots either way
       if (target.x - side * near < 24 || target.x - side * near > W - 24) side = -side;
       standX = clamp(target.x - side * near, 24, W - 24);
       miss = Math.random() < .25 ? (Math.random() < .5 ? -1 : 1) * (.05 + .06 * Math.random()) : 0;
