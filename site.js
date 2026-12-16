@@ -726,19 +726,24 @@
     };
   }
 
-  /* Archer (About tab, 11 am to 2 pm India time, when it is dry): a stickman in shorts with a bow. Pink balloons
-     drift up into the sky; at random moments he picks one, draws, aims ahead of it (allowing for the arrow's drop)
-     and lets go. A hit pops the balloon; now and then he misses. */
+  /* Archer (About tab, 11 am to 2 pm India time, when it is dry): a stickman with a bow hunts balloons of many
+     colours drifting up into the sky. He picks one at random, runs left or right to a spot beside it, turns to face
+     it, draws, aims ahead of it (allowing for the arrow's drop) and lets go. A hit pops it; now and then he misses. */
   let archerOn = false;   // set by the weather code below
+  const BALLOONS = [   // [light, colour, dark]: red, orange, yellow, green, blue, purple, pink
+    ['#FFC9C9', '#FF5C5C', '#C92A2A'], ['#FFE3BF', '#FF9F43', '#D9620F'], ['#FFF4C2', '#FFD43B', '#C99A06'],
+    ['#D3F9D8', '#51CF66', '#2B8A3E'], ['#D0EBFF', '#4DABF7', '#1864AB'], ['#E5DBFF', '#9775FA', '#5F3DC4'], ['#FFD3E6', '#FF86BF', '#D8307A']
+  ];
+  BALLOONS.forEach(([a, b, c], i) => {
+    const gr = el('radialGradient', { id: 'balloon-' + i, cx: .42, cy: .38, r: .65, fx: .34, fy: .28 }, defs);
+    [[0, a], [.35, b], [1, c]].forEach(([o, col]) => el('stop', { offset: o, 'stop-color': col }, gr));
+  });
   function archerScene() {
     const g = el('g', { class: 'scene' });
     el('line', { class: 'floor', x1: 0, y1: FLOOR, x2: '100%', y2: FLOOR }, g);
-    const bg = el('radialGradient', { id: 'balloon-grad', cx: .42, cy: .38, r: .65, fx: .34, fy: .28 }, defs);
-    [[0, '#FFD3E6'], [.35, '#FF86BF'], [1, '#D8307A']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, bg));
     const skyG = el('g', {}, g), shotG = el('g', {}, g);
     const m = stickman(g);
-    el('path', { class: 'shorts', d: 'M-4.6 -31 L4.6 -31 L8.8 -15.2 L1.7 -15.6 L0 -21.6 L-1.7 -15.6 L-8.8 -15.2 Z' }, m.g);   // half pants
-    const arrowShape = parent => {   // tail at 0 0, tip at 28 0
+    const arrowShape = parent => {   // tail at 0 0, tip at 29 0
       const a = el('g', {}, parent);
       el('line', { class: 'arrow-shaft', x1: 0, y1: 0, x2: 25, y2: 0 }, a);
       el('path', { class: 'arrow-head', d: 'M29 0 L23.5 -2.6 L23.5 2.6 Z' }, a);
@@ -750,24 +755,25 @@
     const string = el('path', { class: 'bow-string' }, bow), nocked = arrowShape(bow);
     const balloons = [], arrows = [], bursts = [];
     const V = 520, G = 110, ARM = 21;   // arrow speed and drop (px/s, px/s^2), arm length
-    let ax = 0, aim = -.25, aimTo = -.25, draw = 0, state = 'rest', until = 1, target = null, miss = 0, tPrev = 0, nextB = 0;
+    let ax = 0, dir = 1, standX = 0, aim = -.25, aimTo = -.25, draw = 0, state = 'rest', until = 1, target = null, miss = 0, tPrev = 0, nextB = 0;
     const top = () => -OFF;   // the top of the strip
+    const run = () => (W < 640 ? 150 : 230);   // running speed, px/s
     function spawn(x, y) {
-      const b = { g: el('g', {}, skyG), x: x != null ? x : W * (.42 + .52 * Math.random()), y: y != null ? y : FLOOR + 16,
-        vy: 20 + 14 * Math.random(), drift: (Math.random() - .5) * 10, ph: Math.random() * 6.3, r: 9.5 };
+      const c = Math.floor(Math.random() * BALLOONS.length);
+      const b = { g: el('g', {}, skyG), c, x: x != null ? x : W * (.06 + .88 * Math.random()), y: y != null ? y : FLOOR + 16,
+        vy: 18 + 12 * Math.random(), drift: (Math.random() - .5) * 10, ph: Math.random() * 6.3, r: 9.5 };
       el('path', { class: 'balloon-string', d: 'M0 13.5 q3.5 7 0 13 q-3.5 6 0 12' }, b.g);
-      el('path', { class: 'balloon-knot', d: 'M0 11.5 L-2.4 15 L2.4 15 Z' }, b.g);
-      el('ellipse', { class: 'balloon-body', rx: 9.5, ry: 11.5, fill: 'url(#balloon-grad)' }, b.g);
+      el('path', { class: 'balloon-knot', d: 'M0 11.5 L-2.4 15 L2.4 15 Z', fill: BALLOONS[c][2] }, b.g);
+      el('ellipse', { rx: 9.5, ry: 11.5, fill: `url(#balloon-${c})` }, b.g);
       el('ellipse', { class: 'balloon-shine', cx: -3.6, cy: -4.6, rx: 1.8, ry: 3, transform: 'rotate(25 -3.6 -4.6)' }, b.g);
       balloons.push(b);
       return b;
     }
     function pop(b) {
       balloons.splice(balloons.indexOf(b), 1); b.g.remove();
-      const k = { g: el('g', {}, skyG), age: 0, bits: [] };
-      place(k.g, b.x, b.y);
-      for (let i = 0; i < 8; i++) { const a = i * 45 + 20 * Math.random(); el('line', { class: 'pop-line', x1: 0, y1: -6, x2: 0, y2: -11, transform: `rotate(${f1(a)})` }, k.g); }
-      for (let i = 0; i < 6; i++) k.bits.push({ e: el('path', { class: 'shred', d: 'M-2 -1 L2 -1.5 L1 1.5 Z' }, skyG), x: b.x, y: b.y, vx: (Math.random() - .5) * 90, vy: -30 - 50 * Math.random(), spin: (Math.random() - .5) * 600 });
+      const col = BALLOONS[b.c][1], k = { g: el('g', {}, skyG), age: 0, bits: [], x: b.x, y: b.y };
+      for (let i = 0; i < 8; i++) el('line', { class: 'pop-line', stroke: col, x1: 0, y1: -6, x2: 0, y2: -11, transform: `rotate(${f1(i * 45 + 20 * Math.random())})` }, k.g);
+      for (let i = 0; i < 6; i++) k.bits.push({ e: el('path', { d: 'M-2 -1 L2 -1.5 L1 1.5 Z', fill: col }, skyG), x: b.x, y: b.y, vx: (Math.random() - .5) * 90, vy: -30 - 50 * Math.random(), spin: (Math.random() - .5) * 600 });
       bursts.push(k);
     }
     function solve(b) {   // where to point so the arrow meets the balloon (it keeps rising, and the arrow drops a little)
@@ -779,23 +785,45 @@
       }
       return Math.atan2(py - sy, px - sx);
     }
-    function pose(t) {
-      stride(m, t, false); limb(m.legL, 16); limb(m.legR, -16);   // feet apart
-      const ux = Math.cos(aim), uy = Math.sin(aim), gx = ARM * ux, gy = -50 + ARM * uy, pull = 2 + draw;
-      m.hand.L = { x: gx, y: gy };   // bow arm straight out
-      m.hand.R = { x: gx - pull * ux, y: gy - pull * uy, ex: gx - (pull + 10) * ux, ey: gy - (pull + 10) * uy - 3 };   // drawing hand on the string, elbow back
-      place(bow, gx, gy, ` rotate(${f1(aim * 180 / Math.PI)})`);
-      string.setAttribute('d', `M-2 -17 L${f1(-pull)} 0 L-2 17`);
-      nocked.style.display = state === 'loose' ? 'none' : '';
+    function choose(t) {   // a balloon low enough to reach in time, and a spot beside it to shoot from
+      const reach = b => b.y - b.vy * (Math.abs(b.x - ax) / run() + 1.6) > top() + 30;   // still in the sky by the time he gets there and draws
+      const ok = balloons.filter(b => b.y < FLOOR - 40 && b.x > 12 && b.x < W - 12 && reach(b)).sort((p, q) => Math.abs(p.x - ax) - Math.abs(q.x - ax));
+      if (!ok.length) return false;
+      target = ok[Math.floor(Math.random() * Math.min(3, ok.length))];   // one of the nearer ones, at random
+      const near = W < 640 ? 70 + 60 * Math.random() : 110 + 110 * Math.random();
+      let side = (target.x > ax ? 1 : -1) * (Math.random() < .7 ? 1 : -1);   // usually the near side of it, sometimes running round to the far side
+      if (target.x - side * near < 24 || target.x - side * near > W - 24) side = -side;
+      standX = clamp(target.x - side * near, 24, W - 24);
+      miss = Math.random() < .25 ? (Math.random() < .5 ? -1 : 1) * (.05 + .06 * Math.random()) : 0;
+      state = Math.abs(standX - ax) > 6 ? 'run' : 'draw'; until = t + .7;
+      return true;
+    }
+    function pose(t, running) {
+      if (running) stride(m, t * 1.9, true); else { stride(m, t, false); limb(m.legL, 16); limb(m.legR, -16); }   // running, or feet apart to shoot
+      m.dir = dir;
+      m.face.setAttribute('transform', `translate(${dir * 1.6} 0)`);
+      const ux = Math.cos(aim), uy = Math.sin(aim), pull = 2 + draw;
+      if (running) {   // bow carried low in the leading hand
+        const gx = 12 * dir, gy = -36;
+        m.hand.L = { x: gx, y: gy };
+        place(bow, gx, gy, ` rotate(${dir > 0 ? -70 : -110})`);
+      } else {
+        const gx = ARM * ux, gy = -50 + ARM * uy;
+        m.hand.L = { x: gx, y: gy };   // bow arm straight out
+        m.hand.R = { x: gx - pull * ux, y: gy - pull * uy, ex: gx - (pull + 10) * ux, ey: gy - (pull + 10) * uy - 3 };   // drawing hand on the string, elbow back
+        place(bow, gx, gy, ` rotate(${f1(aim * 180 / Math.PI)})`);
+      }
+      string.setAttribute('d', `M-2 -17 L${f1(running ? -2 : -pull)} 0 L-2 17`);
+      nocked.style.display = state === 'loose' || running ? 'none' : '';
       place(nocked, -pull, 0);
-      place(m.g, ax, FLOOR);
+      place(m.g, ax, FLOOR + (running ? -Math.abs(Math.sin(t * 1.9 * Math.PI * 2 * 1.7)) * 3 : 0));
     }
     return {
       g, ground: { y: FLOOR, type: 'splash' },
-      layout() { ax = Math.round(W * (W < 640 ? .16 : .2)); },
+      layout() { if (!ax) ax = standX = Math.round(W * .25); ax = clamp(ax, 24, W - 24); },
       frame(t) {
         const dt = clamp(t - tPrev, 0, .05); tPrev = t;
-        if (t >= nextB && balloons.length < (W < 640 ? 3 : 5)) { spawn(); nextB = t + 1.2 + 2.8 * Math.random(); }
+        if (t >= nextB && balloons.length < (W < 640 ? 3 : 5)) { spawn(); nextB = t + 1 + 2 * Math.random(); }
         for (let i = balloons.length - 1; i >= 0; i--) {   // drift up, sway, fade out at the top of the strip
           const b = balloons[i];
           b.y -= b.vy * dt; b.x += (b.drift + Math.sin(t * .9 + b.ph) * 5) * dt;
@@ -803,41 +831,48 @@
           b.g.setAttribute('opacity', f1(clamp((b.y - top() + 8) / 30, 0, 1)));
           if (b.y < top() - 10) { b.g.remove(); balloons.splice(i, 1); if (b === target) target = null; }
         }
-        // the archer: rest, pick a balloon, draw and aim, hold, let go, take another arrow
         if (target && !balloons.includes(target)) target = null;
+        let running = false;
         if (state === 'rest') {
-          aimTo = -.2; draw = Math.max(0, draw - dt * 40);
-          if (t >= until) {
-            const ok = balloons.filter(b => b.x > ax + 70 && b.y > top() + 34 && b.y < FLOOR - 40 && b.x < W - 10);
-            if (ok.length) { target = ok[Math.floor(Math.random() * ok.length)]; miss = Math.random() < .25 ? (Math.random() < .5 ? -1 : 1) * (.05 + .06 * Math.random()) : 0; state = 'draw'; until = t + .7; }
-            else until = t + .3;
+          aimTo = dir > 0 ? -.2 : Math.PI + .2; draw = Math.max(0, draw - dt * 40);
+          if (t >= until && !choose(t)) until = t + .3;
+        } else if (state === 'run') {   // run to the spot, then turn to the balloon
+          if (!target) { state = 'rest'; until = t + .3; }
+          else {
+            const d = standX - ax; dir = d > 0 ? 1 : -1;
+            ax += dir * Math.min(Math.abs(d), run() * dt); running = true;
+            aim = aimTo = dir > 0 ? -.2 : Math.PI + .2;
+            if (Math.abs(standX - ax) < .5) { dir = target.x > ax ? 1 : -1; aim = dir > 0 ? -.2 : Math.PI + .2; state = 'draw'; until = t + .7; }
           }
         } else if (state === 'draw' || state === 'hold') {
           if (!target) { state = 'rest'; until = t + .4; }
           else {
+            dir = target.x > ax ? 1 : -1;
             aimTo = solve(target) + miss;
-            if (state === 'draw') { draw = Math.min(16, draw + dt * 16 / .55); if (t >= until) { state = 'hold'; until = t + .15 + .55 * Math.random(); } }
+            if (state === 'draw') { draw = Math.min(16, draw + dt * 16 / .55); if (t >= until) { state = 'hold'; until = t + .15 + .5 * Math.random(); } }
             else if (t >= until && Math.abs(aim - aimTo) < .03) {   // let go
-              const ux = Math.cos(aim), uy = Math.sin(aim), a = { g: arrowShape(shotG), x: ax + (ARM - 18) * ux, y: FLOOR - 50 + (ARM - 18) * uy, vx: V * ux, vy: V * uy };
-              arrows.push(a); state = 'loose'; until = t + .35; draw = 0; target = null;
+              const ux = Math.cos(aim), uy = Math.sin(aim);
+              arrows.push({ g: arrowShape(shotG), x: ax + (ARM - 18) * ux, y: FLOOR - 50 + (ARM - 18) * uy, vx: V * ux, vy: V * uy });
+              state = 'loose'; until = t + .35; draw = 0; target = null;
             }
           }
-        } else if (state === 'loose' && t >= until) { state = 'rest'; until = t + .6 + 2.2 * Math.random(); }   // takes his time before the next one
-        aim += (aimTo - aim) * Math.min(1, dt * 7);
-        pose(t);
+        } else if (state === 'loose' && t >= until) { state = 'rest'; until = t + .4 + Math.random(); }
+        let da = aimTo - aim; da = Math.atan2(Math.sin(da), Math.cos(da));   // turn the short way round
+        aim += da * Math.min(1, dt * 7);
+        pose(t, running);
         for (let i = arrows.length - 1; i >= 0; i--) {   // arrows fly, drop a little, pop what they touch
           const a = arrows[i];
           a.vy += G * dt; a.x += a.vx * dt; a.y += a.vy * dt;
-          const ang = Math.atan2(a.vy, a.vx), tx = a.x + 28 * Math.cos(ang), ty = a.y + 28 * Math.sin(ang);
+          const ang = Math.atan2(a.vy, a.vx), tx = a.x + 29 * Math.cos(ang), ty = a.y + 29 * Math.sin(ang);
           place(a.g, a.x, a.y, ` rotate(${f1(ang * 180 / Math.PI)})`);
           const hit = balloons.find(b => Math.hypot(tx - b.x, ty - b.y) < b.r + 1.5);
           if (hit) pop(hit);
-          if (a.x > W + 40 || a.y < top() - 60 || ty > FLOOR + 2) { a.g.remove(); arrows.splice(i, 1); }
+          if (a.x > W + 40 || a.x < -40 || a.y < top() - 60 || ty > FLOOR + 2) { a.g.remove(); arrows.splice(i, 1); }
         }
         for (let i = bursts.length - 1; i >= 0; i--) {   // the pop: a quick ring of lines, scraps falling
           const k = bursts[i]; k.age += dt;
           k.g.setAttribute('opacity', f1(clamp(1 - k.age / .35, 0, 1)));
-          k.g.setAttribute('transform', `${k.g.getAttribute('transform').replace(/ scale\([^)]*\)/, '')} scale(${f1(1 + k.age * 2.5)})`);
+          place(k.g, k.x, k.y, ` scale(${f1(1 + k.age * 2.5)})`);
           k.bits.forEach(c => { c.vy += 160 * dt; c.x += c.vx * dt; c.y += c.vy * dt; place(c.e, c.x, c.y, ` rotate(${f1(c.spin * k.age)})`); c.e.setAttribute('opacity', f1(clamp(1.2 - k.age, 0, 1))); });
           if (k.age > 1.2) { k.g.remove(); k.bits.forEach(c => c.e.remove()); bursts.splice(i, 1); }
         }
@@ -845,7 +880,7 @@
       still() {   // no motion: he stands drawn, aiming at a balloon, two more in the sky
         while (balloons.length < 3) spawn(W * [.62, .78, .9][balloons.length], FLOOR - [95, 70, 110][balloons.length]);
         balloons.forEach(b => place(b.g, b.x, b.y));
-        draw = 16; state = 'hold'; aim = Math.atan2(balloons[0].y - (FLOOR - 50), balloons[0].x - ax); pose(0);
+        dir = 1; draw = 16; state = 'hold'; aim = Math.atan2(balloons[0].y - (FLOOR - 50), balloons[0].x - ax); pose(0, false);
       }
     };
   }
